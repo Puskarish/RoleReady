@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { analyzeSkillGap } from "../agents/gapAnalysisAgent.js";
+import { generateInterviewQuestions } from "../agents/questionGeneratorAgent.js";
 import InterviewSession from "../models/InterviewSession.js";
 import { extractTextFromPDF } from "../utils/pdfExtractor.js";
 
@@ -81,6 +82,68 @@ export const uploadSession = async (req, res, next) => {
         skillGap: session.skillGap,
         status: session.status,
         createdAt: session.createdAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/sessions/:sessionId/generate-questions
+ * Runs Agent 2 (Question-Generator Agent with tools) for an existing session,
+ * saves the 5 tailored questions + expectedRubric to MongoDB, and returns them.
+ */
+export const generateQuestions = async (req, res, next) => {
+  try {
+    const { sessionId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid sessionId format.",
+      });
+    }
+
+    const session = await InterviewSession.findById(sessionId);
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: "Interview session not found.",
+      });
+    }
+
+    if (!session.skillGap) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Skill gap analysis must be completed before generating questions.",
+      });
+    }
+
+    const { questions, toolTrace } = await generateInterviewQuestions({
+      companyRole: session.companyRole,
+      skillGap: session.skillGap,
+      userId: session.userId ? session.userId.toString() : null,
+    });
+
+    session.questions = questions;
+    session.status = "in_progress";
+    await session.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Interview questions generated successfully.",
+      sessionId: session._id,
+      questions: session.questions,
+      toolTrace,
+      data: {
+        sessionId: session._id,
+        companyRole: session.companyRole,
+        questionCount: session.questions.length,
+        questions: session.questions,
+        toolTrace,
+        status: session.status,
       },
     });
   } catch (error) {
