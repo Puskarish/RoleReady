@@ -1,5 +1,14 @@
 import mongoose from "mongoose";
 
+const expectedRubricSchema = new mongoose.Schema(
+  {
+    keyConcepts: { type: [String], default: [] },
+    evaluationCriteria: { type: String, default: "" },
+    commonPitfalls: { type: [String], default: [] },
+  },
+  { _id: false }
+);
+
 const questionSchema = new mongoose.Schema(
   {
     question: { type: String, required: true },
@@ -10,6 +19,7 @@ const questionSchema = new mongoose.Schema(
       default: "medium",
     },
     expectedConcepts: { type: [String], default: [] },
+    expectedRubric: { type: expectedRubricSchema, default: null },
   },
   { _id: true }
 );
