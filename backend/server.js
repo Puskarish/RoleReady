@@ -1,7 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import multer from 'multer';
 import { connectDB } from './config/db.js';
+import sessionRoutes from './routes/sessionRoutes.js';
 
 dotenv.config();
 
@@ -20,7 +22,13 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+app.use('/api/sessions', sessionRoutes);
+
 app.use((err, _req, res, _next) => {
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({ error: `Upload error: ${err.message}` });
+  }
+
   console.error('Unhandled server error:', err);
   res.status(err.statusCode || 500).json({
     error: err.message || 'Internal server error',
