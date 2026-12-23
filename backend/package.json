@@ -1,0 +1,19 @@
+{
+  "name": "roleready-backend",
+  "version": "1.0.0",
+  "description": "Backend API and Agentic AI runtime for RoleReady",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "pdf-parse": "^2.4.5"
+  }
+}
