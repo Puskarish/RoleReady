@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import InterviewSession from '../models/InterviewSession.js';
 import { extractTextFromPdf } from '../utils/pdfExtractor.js';
 import { applyContextGuardrail } from '../utils/tokenGuard.js';
+import { analyzeSkillGap } from '../agents/gapAnalysisAgent.js';
 
 export async function uploadSession(req, res) {
   if (!req.file) {
@@ -46,6 +47,7 @@ export async function uploadSession(req, res) {
     console.warn(`[TokenGuard] ${tokenStats.warning}`);
   }
 
+  // Fail fast before calling Gemini so we never waste API quota when DB is down
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({
       error:
@@ -55,11 +57,18 @@ export async function uploadSession(req, res) {
     });
   }
 
+  const skillGap = await analyzeSkillGap({
+    resumeText,
+    jdText: guardedJdText,
+    companyRole,
+  });
+
   const session = await InterviewSession.create({
     userId,
     companyRole,
     resumeText,
     jdText: guardedJdText,
+    skillGap,
     tokenStats,
   });
 
@@ -68,6 +77,7 @@ export async function uploadSession(req, res) {
     companyRole: session.companyRole,
     pageCount,
     tokenStats: session.tokenStats,
+    skillGap: session.skillGap,
     warning: session.tokenStats.warning,
   });
 }
