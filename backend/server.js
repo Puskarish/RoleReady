@@ -29,8 +29,12 @@ app.use((err, _req, res, _next) => {
     return res.status(400).json({ error: `Upload error: ${err.message}` });
   }
 
-  console.error('Unhandled server error:', err);
-  res.status(err.statusCode || 500).json({
+  const statusCode = err.statusCode || 500;
+  if (statusCode >= 500) {
+    console.error('Unhandled server error:', err);
+  }
+
+  res.status(statusCode).json({
     error: err.message || 'Internal server error',
   });
 });
