@@ -3,6 +3,7 @@ import InterviewSession from '../models/InterviewSession.js';
 import { extractTextFromPdf } from '../utils/pdfExtractor.js';
 import { applyContextGuardrail } from '../utils/tokenGuard.js';
 import { analyzeSkillGap } from '../agents/gapAnalysisAgent.js';
+import { generateInterviewQuestions } from '../agents/questionGeneratorAgent.js';
 
 export async function uploadSession(req, res) {
   if (!req.file) {
@@ -79,5 +80,53 @@ export async function uploadSession(req, res) {
     tokenStats: session.tokenStats,
     skillGap: session.skillGap,
     warning: session.tokenStats.warning,
+  });
+}
+
+export async function generateSessionQuestions(req, res) {
+  const { sessionId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+    return res.status(400).json({
+      error: 'Invalid sessionId format.',
+    });
+  }
+
+  // Fail fast before calling Gemini/Tavily when DB is disconnected
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      error: 'Database is not connected. Cannot load session or save generated questions.',
+    });
+  }
+
+  const session = await InterviewSession.findById(sessionId);
+  if (!session) {
+    return res.status(404).json({
+      error: 'Interview session not found.',
+    });
+  }
+
+  if (!session.skillGap) {
+    return res.status(400).json({
+      error: 'Session is missing skillGap analysis. Upload the resume first.',
+    });
+  }
+
+  const result = await generateInterviewQuestions({
+    companyRole: session.companyRole,
+    skillGap: session.skillGap,
+    userId: session.userId ? session.userId.toString() : null,
+  });
+
+  session.questions = result.questions;
+  await session.save();
+
+  return res.status(200).json({
+    sessionId: session._id,
+    companyRole: session.companyRole,
+    questionCount: session.questions.length,
+    researchSummary: result.researchSummary,
+    toolCallsExecuted: result.toolCallsExecuted,
+    questions: session.questions,
   });
 }
