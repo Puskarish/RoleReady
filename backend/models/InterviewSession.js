@@ -48,6 +48,20 @@ const interviewSessionSchema = new mongoose.Schema(
       type: [mongoose.Schema.Types.Mixed],
       default: [],
     },
+    currentQuestionIndex: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    followUpCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    isSessionComplete: {
+      type: Boolean,
+      default: false,
+    },
     transcript: {
       type: [transcriptMessageSchema],
       default: [],
