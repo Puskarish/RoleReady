@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="rr-grad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#rr-grad)" />
+  <!-- Briefcase handle -->
+  <path
+    d="M25 21V18.5C25 16.567 26.567 15 28.5 15H35.5C37.433 15 39 16.567 39 18.5V21"
+    stroke="#ffffff"
+    stroke-width="3.6"
+    stroke-linecap="round"
+  />
+  <!-- Briefcase body -->
+  <rect
+    x="14"
+    y="21"
+    width="36"
+    height="26"
+    rx="7"
+    fill="rgba(255,255,255,0.16)"
+    stroke="#ffffff"
+    stroke-width="3.4"
+  />
+  <!-- Readiness checkmark inside briefcase -->
+  <path
+    d="M24.5 34.5L30 40L40.5 28.5"
+    stroke="#ffffff"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
