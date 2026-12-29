@@ -245,3 +245,332 @@ export async function chatInterviewSession(req, res) {
     traceSteps: graphResult.traceSteps,
   });
 }
+
+function deriveSessionStatus(session) {
+  if (session.isSessionComplete) return 'completed';
+  if ((session.transcriptCount || 0) > 0) return 'in_progress';
+  if ((session.questionCount || 0) > 0) return 'ready';
+  if (session.hasSkillGap) return 'analyzed';
+  return 'draft';
+}
+
+function extractSessionScore(finalReport) {
+  if (!finalReport || typeof finalReport !== 'object') return null;
+  const candidate =
+    typeof finalReport.overallScore === 'number'
+      ? finalReport.overallScore
+      : typeof finalReport.score === 'number'
+        ? finalReport.score
+        : null;
+  return candidate;
+}
+
+function sendSseEvent(res, eventName, payload) {
+  if (res.writableEnded || res.destroyed) return;
+  res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+}
+
+function describeNodeStatus(nodeName, nodeUpdate = {}) {
+  if (nodeName === 'coach') {
+    const decision = nodeUpdate.agentDecision || 'evaluated';
+    if (decision === 'next_question') {
+      return 'Solid answer! Preparing to move forward.';
+    }
+    if (decision === 'stuck') {
+      return 'Identified a gap. Preparing a short explanation.';
+    }
+    return 'Answer evaluated. Drafting a Socratic follow-up hint.';
+  }
+
+  if (nodeName === 'log_memory') {
+    const step = Array.isArray(nodeUpdate.traceSteps)
+      ? nodeUpdate.traceSteps[0]
+      : null;
+    if (step?.status === 'saved') {
+      return `Saved weak topic "${step.topic}" to long-term memory.`;
+    }
+    return 'Checked long-term memory update.';
+  }
+
+  if (nodeName === 'advance_question') {
+    const step = Array.isArray(nodeUpdate.traceSteps)
+      ? nodeUpdate.traceSteps[0]
+      : null;
+    if (step?.isSessionComplete) {
+      return 'All interview questions completed!';
+    }
+    if (step?.forcedByLoopGuard) {
+      return 'Follow-up limit reached. Moving to the next question.';
+    }
+    return 'Loaded the next interview question.';
+  }
+
+  return `Completed step: ${nodeName}`;
+}
+
+export async function listSessions(req, res) {
+  const { userId } = req.query;
+
+  if (userId && !mongoose.Types.ObjectId.isValid(String(userId))) {
+    return res.status(400).json({ error: 'Invalid userId format.' });
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      error: 'Database is not connected. Cannot load interview sessions.',
+    });
+  }
+
+  const matchStage = userId
+    ? [{ $match: { userId: new mongoose.Types.ObjectId(String(userId)) } }]
+    : [];
+
+  // Projection avoids sending bulky resumeText/jdText/transcript payloads to the dashboard
+  const rawSessions = await InterviewSession.aggregate([
+    ...matchStage,
+    { $sort: { createdAt: -1 } },
+    { $limit: 50 },
+    {
+      $project: {
+        userId: 1,
+        companyRole: 1,
+        currentQuestionIndex: 1,
+        followUpCount: 1,
+        isSessionComplete: 1,
+        finalReport: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        hasSkillGap: { $cond: [{ $ifNull: ['$skillGap', false] }, true, false] },
+        questionCount: { $size: { $ifNull: ['$questions', []] } },
+        transcriptCount: { $size: { $ifNull: ['$transcript', []] } },
+      },
+    },
+  ]);
+
+  const sessions = rawSessions.map((item) => ({
+    sessionId: item._id,
+    userId: item.userId || null,
+    companyRole: item.companyRole,
+    date: item.createdAt,
+    updatedAt: item.updatedAt,
+    status: deriveSessionStatus(item),
+    score: extractSessionScore(item.finalReport),
+    questionCount: item.questionCount,
+    currentQuestionIndex: item.currentQuestionIndex || 0,
+    isSessionComplete: Boolean(item.isSessionComplete),
+    hasSkillGap: Boolean(item.hasSkillGap),
+    hasReport: Boolean(item.finalReport),
+  }));
+
+  return res.status(200).json({ sessions });
+}
+
+export async function getSessionById(req, res) {
+  const { sessionId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+    return res.status(400).json({ error: 'Invalid sessionId format.' });
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      error: 'Database is not connected. Cannot load interview session.',
+    });
+  }
+
+  const session = await InterviewSession.findById(sessionId).lean();
+  if (!session) {
+    return res.status(404).json({ error: 'Interview session not found.' });
+  }
+
+  return res.status(200).json({
+    session: {
+      ...session,
+      sessionId: session._id,
+      status: deriveSessionStatus({
+        isSessionComplete: session.isSessionComplete,
+        transcriptCount: session.transcript?.length || 0,
+        questionCount: session.questions?.length || 0,
+        hasSkillGap: Boolean(session.skillGap),
+      }),
+      score: extractSessionScore(session.finalReport),
+    },
+  });
+}
+
+export async function chatInterviewSessionStream(req, res) {
+  const { sessionId } = req.params;
+
+  // All HTTP validations run BEFORE flushing SSE 200 headers
+  if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+    return res.status(400).json({ error: 'Invalid sessionId format.' });
+  }
+
+  const rawAnswer =
+    req.body?.userAnswer !== undefined ? req.body.userAnswer : req.body?.message;
+
+  if (typeof rawAnswer !== 'string') {
+    return res.status(400).json({
+      error: 'A string "userAnswer" (or "message") field is required.',
+    });
+  }
+
+  if (rawAnswer.length > MAX_ANSWER_CHARS) {
+    return res.status(400).json({
+      error: `Answer exceeds the ${MAX_ANSWER_CHARS}-character limit. Please keep your response concise.`,
+    });
+  }
+
+  const userAnswer = rawAnswer.trim();
+
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      error: 'Database is not connected. Cannot load session or save transcript.',
+    });
+  }
+
+  const session = await InterviewSession.findById(sessionId);
+  if (!session) {
+    return res.status(404).json({ error: 'Interview session not found.' });
+  }
+
+  if (!Array.isArray(session.questions) || session.questions.length === 0) {
+    return res.status(400).json({
+      error: 'No interview questions found for this session. Generate questions first.',
+    });
+  }
+
+  if (session.isSessionComplete) {
+    return res.status(400).json({
+      error: 'This interview session is already complete.',
+      isSessionComplete: true,
+    });
+  }
+
+  const activeIndex = Math.min(
+    session.currentQuestionIndex || 0,
+    session.questions.length - 1
+  );
+  const activeQuestion = session.questions[activeIndex];
+
+  // Configure Server-Sent Events (SSE) stream
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let clientClosed = false;
+  req.on('close', () => {
+    clientClosed = true;
+  });
+
+  const graphInput = {
+    sessionId: session._id.toString(),
+    userId: session.userId ? session.userId.toString() : null,
+    questions: session.questions,
+    currentQuestionIndex: activeIndex,
+    currentQuestion: activeQuestion?.question || '',
+    rubric: activeQuestion?.expectedRubric || null,
+    chatHistory: (session.transcript || []).map((entry) => ({
+      role: entry.role,
+      content: entry.content,
+    })),
+    userAnswer,
+    followUpCount: session.followUpCount || 0,
+  };
+
+  // Track merged graph state across node-by-node stream updates
+  const mergedState = {
+    agentDecision: 'follow_up',
+    reply: '',
+    detectedWeakTopic: null,
+    memoryLogged: false,
+    followUpCount: graphInput.followUpCount,
+    currentQuestionIndex: activeIndex,
+    isSessionComplete: false,
+    traceSteps: [],
+  };
+
+  try {
+    if (!clientClosed) {
+      sendSseEvent(res, 'status', {
+        node: 'coach',
+        phase: 'started',
+        message: 'Evaluating your answer against the rubric...',
+      });
+    }
+
+    const stream = await interviewGraph.stream(graphInput, {
+      streamMode: 'updates',
+      recursionLimit: DEFAULT_RECURSION_LIMIT,
+    });
+
+    for await (const chunk of stream) {
+      for (const [nodeName, nodeUpdate] of Object.entries(chunk || {})) {
+        if (!nodeUpdate || typeof nodeUpdate !== 'object') continue;
+
+        if (Array.isArray(nodeUpdate.traceSteps)) {
+          mergedState.traceSteps.push(...nodeUpdate.traceSteps);
+        }
+
+        for (const [key, value] of Object.entries(nodeUpdate)) {
+          if (key === 'traceSteps' || key === 'chatHistory') continue;
+          mergedState[key] = value;
+        }
+
+        if (!clientClosed) {
+          sendSseEvent(res, 'status', {
+            node: nodeName,
+            phase: 'completed',
+            message: describeNodeStatus(nodeName, nodeUpdate),
+            detail: Array.isArray(nodeUpdate.traceSteps)
+              ? nodeUpdate.traceSteps[0] || null
+              : null,
+          });
+        }
+      }
+    }
+
+    // Persist turn even if browser disconnects right after generation finishes
+    session.transcript.push(
+      { role: 'user', content: userAnswer || '(skipped answer)' },
+      { role: 'assistant', content: mergedState.reply }
+    );
+    session.currentQuestionIndex = mergedState.currentQuestionIndex;
+    session.followUpCount = mergedState.followUpCount;
+    session.isSessionComplete = mergedState.isSessionComplete;
+    await session.save();
+
+    if (!clientClosed) {
+      const nextQuestion =
+        mergedState.isSessionComplete ||
+        mergedState.agentDecision !== 'next_question'
+          ? null
+          : session.questions[mergedState.currentQuestionIndex] || null;
+
+      sendSseEvent(res, 'final', {
+        sessionId: session._id,
+        reply: mergedState.reply,
+        agentDecision: mergedState.agentDecision,
+        detectedWeakTopic: mergedState.detectedWeakTopic,
+        memoryLogged: mergedState.memoryLogged,
+        followUpCount: mergedState.followUpCount,
+        currentQuestionIndex: mergedState.currentQuestionIndex,
+        nextQuestion,
+        isSessionComplete: mergedState.isSessionComplete,
+        traceSteps: mergedState.traceSteps,
+      });
+      res.end();
+    }
+  } catch (error) {
+    console.error('[ChatStream] SSE execution error:', error.message);
+    if (!clientClosed) {
+      sendSseEvent(res, 'error', {
+        error: error.message || 'Streaming interview turn failed.',
+        statusCode: error.statusCode || 500,
+      });
+      res.end();
+    }
+  }
+}
