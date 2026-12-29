@@ -73,12 +73,12 @@ export default function SessionPreviewPage() {
                   {session.companyRole}
                 </h2>
                 <p className="mt-1 text-xs text-indigo-200/80">
-                  {session.questions?.length || 0} tailored questions generated. Live SSE Chat Room arrives in Day 8!
+                  {session.questions?.length || 0} tailored questions are ready for your practice session.
                 </p>
               </div>
               <div className="inline-flex items-center gap-2 rounded-lg border border-indigo-400/30 bg-zinc-950/60 px-3.5 py-2 text-xs text-indigo-200">
                 <MessageSquareCode className="h-4 w-4 text-emerald-400" />
-                <span>Session ID ready</span>
+                <span>Ready to practice</span>
               </div>
             </div>
 

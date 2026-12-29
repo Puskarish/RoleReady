@@ -7,13 +7,13 @@ import {
   Menu,
   X,
   Home,
-  Cpu,
+  Lightbulb,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/interview/new', label: 'New Interview', icon: PlusCircle },
-  { to: '/', label: 'Landing Page', icon: Home },
+  { to: '/', label: 'Home', icon: Home },
 ];
 
 function getPageTitle(pathname) {
@@ -42,7 +42,7 @@ export default function AppShell({ children }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-zinc-800/80 bg-zinc-950/95 backdrop-blur-xl flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] shrink-0 border-r border-zinc-800/80 bg-zinc-950/95 backdrop-blur-xl flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -74,7 +74,7 @@ export default function AppShell({ children }) {
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-indigo-500/12 text-indigo-300 border border-indigo-500/25 shadow-xs'
+                    ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 shadow-xs'
                     : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 border border-transparent'
                 }`
               }
@@ -86,13 +86,13 @@ export default function AppShell({ children }) {
         </nav>
 
         <div className="p-4 border-t border-zinc-800/80">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
+          <div className="rounded-xl border border-zinc-800/90 bg-zinc-900/60 p-3.5">
             <div className="flex items-center gap-2 text-xs font-medium text-emerald-400">
-              <Cpu className="h-3.5 w-3.5" />
-              <span>Multi-Agent Engine</span>
+              <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+              <span>Practice Tip</span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-              LangGraph.js + Gemini 2.5 Flash + MongoDB Memory
+            <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+              Short, focused mock rounds build real interview confidence faster than cramming.
             </p>
           </div>
         </div>

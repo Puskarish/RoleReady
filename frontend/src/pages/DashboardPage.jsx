@@ -337,11 +337,11 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              {/* Weak Topics Memory Preview */}
+              {/* Topics to Review */}
               <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/50 p-5 flex flex-col">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-sm font-semibold text-white">
-                    Memory & Weak Topics
+                    Topics to Review
                   </h3>
                   <span className="text-xs text-zinc-500">
                     {memoryCounts.total} tracked
@@ -357,7 +357,7 @@ export default function DashboardPage() {
                       Clean slate
                     </p>
                     <p className="mt-1 text-xs text-zinc-400 max-w-[210px]">
-                      Weak concepts detected by your Socratic Coach will automatically appear here.
+                      Topics you want to practice more will appear here automatically after your sessions.
                     </p>
                   </div>
                 ) : (

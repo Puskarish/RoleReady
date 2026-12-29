@@ -20,12 +20,11 @@ import {
 } from '../lib/api.js';
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
-const CHARS_PER_TOKEN = 4;
 
 const UPLOAD_STEPS = [
-  'Uploading & verifying PDF signature...',
-  'Extracting text & running token budget guardrail...',
-  'Running Gap Analyst Agent (Gemini + Zod)...',
+  'Uploading your resume...',
+  'Reading your experience and job requirements...',
+  'Identifying your skill matches and gaps...',
 ];
 
 export default function NewInterviewPage() {
@@ -44,9 +43,9 @@ export default function NewInterviewPage() {
 
   const [result, setResult] = useState(null);
 
-  const estimatedJdTokens = useMemo(() => {
-    const cleaned = jdText.replace(/\s+/g, ' ').trim();
-    return cleaned ? Math.ceil(cleaned.length / CHARS_PER_TOKEN) : 0;
+  const jdWordCount = useMemo(() => {
+    const cleaned = jdText.trim();
+    return cleaned ? cleaned.split(/\s+/).length : 0;
   }, [jdText]);
 
   function validateAndSetFile(candidate) {
@@ -149,7 +148,7 @@ export default function NewInterviewPage() {
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
             {result
-              ? `Gap Analyst finished comparing your resume against ${result.companyRole}.`
+              ? `Here's how your resume stacks up for ${result.companyRole}.`
               : 'Upload your resume PDF and paste the job description to get a personalized gap analysis.'}
           </p>
         </div>
@@ -241,7 +240,7 @@ export default function NewInterviewPage() {
                       </span>
                     </p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Text-based PDF only · Max 5 MB · Up to 15 pages
+                      PDF format · Max 5 MB
                     </p>
                   </>
                 )}
@@ -277,7 +276,7 @@ export default function NewInterviewPage() {
                   Job Description
                 </label>
                 <span className="text-xs text-zinc-500 tabular-nums">
-                  ~{estimatedJdTokens} est. tokens
+                  {jdWordCount} {jdWordCount === 1 ? 'word' : 'words'}
                 </span>
               </div>
               <textarea
@@ -344,10 +343,10 @@ export default function NewInterviewPage() {
                 <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs font-semibold text-amber-200">
-                    Context Window Guardrail Applied
+                    Long document shortened slightly
                   </p>
                   <p className="mt-0.5 text-xs text-amber-300/80">
-                    {result.warning}
+                    Your resume and job description were quite long, so we trimmed extra text to keep the analysis focused.
                   </p>
                 </div>
               </div>
@@ -357,10 +356,10 @@ export default function NewInterviewPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 { label: 'Target Role', value: result.companyRole, span: true },
-                { label: 'PDF Pages', value: result.pageCount ?? '—' },
+                { label: 'Resume Pages', value: result.pageCount ?? '—' },
                 {
-                  label: 'Total Est. Tokens',
-                  value: `${result.tokenStats?.totalTokens ?? 0} / ${result.tokenStats?.maxTokenBudget ?? 12000}`,
+                  label: 'Matched / Gaps',
+                  value: `${skillGap.matchedSkills?.length || 0} / ${skillGap.missingSkills?.length || 0}`,
                 },
               ].map((stat) => (
                 <div
@@ -518,7 +517,7 @@ export default function NewInterviewPage() {
                 {generating ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Researching & Generating 5 Questions...
+                    Preparing Your Questions...
                   </>
                 ) : (
                   <>

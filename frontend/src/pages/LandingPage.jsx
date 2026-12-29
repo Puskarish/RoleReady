@@ -16,37 +16,37 @@ import {
 const AGENTS = [
   {
     step: '01',
-    title: 'Gap Analyst',
-    subtitle: 'Zod Structured Output',
+    title: 'Skill Gap Analysis',
+    subtitle: 'Instant Clarity',
     description:
-      'Parses your Resume PDF against the target JD to extract matched skills, missing gaps, projects, and focus areas.',
+      'Compare your resume against the target role to highlight your strongest matches, key gaps, and top focus areas.',
     icon: FileSearch,
     accent: 'from-indigo-500/20 to-indigo-500/5 border-indigo-500/25 text-indigo-300',
   },
   {
     step: '02',
-    title: 'Question Strategist',
-    subtitle: 'ReAct + Tavily Search',
+    title: 'Tailored Questions',
+    subtitle: 'Role-Specific Prep',
     description:
-      'Combines live company interview patterns with your past weak topics to craft 5 tailored questions and grading rubrics.',
+      'Practice realistic questions shaped around your target company, your actual projects, and the topics that matter most.',
     icon: Search,
     accent: 'from-sky-500/20 to-sky-500/5 border-sky-500/25 text-sky-300',
   },
   {
     step: '03',
-    title: 'Socratic Coach',
-    subtitle: 'LangGraph StateGraph',
+    title: 'Guided Coaching',
+    subtitle: 'Interactive Feedback',
     description:
-      'Evaluates answers live against rubrics — nudging with hints, unblocking when stuck, and advancing without infinite loops.',
+      'Answer naturally and get smart hints when you miss a detail, clear explanations when stuck, and steady pacing throughout.',
     icon: MessageSquareCode,
     accent: 'from-emerald-500/20 to-emerald-500/5 border-emerald-500/25 text-emerald-300',
   },
   {
     step: '04',
-    title: 'Memory Tracker',
-    subtitle: 'Persistent MongoDB',
+    title: 'Progress Memory',
+    subtitle: 'Continuous Growth',
     description:
-      'Logs struggling concepts into long-term user memory so your next mock interview automatically targets recurring gaps.',
+      'Every session tracks topics you nailed and concepts to revisit, so your next mock interview picks up right where you left off.',
     icon: Brain,
     accent: 'from-amber-500/20 to-amber-500/5 border-amber-500/25 text-amber-300',
   },
@@ -55,39 +55,39 @@ const AGENTS = [
 const FEATURES = [
   {
     icon: Activity,
-    title: 'Live SSE Execution Trace',
+    title: 'Real-Time Feedback',
     description:
-      'Watch every LangGraph node execute in real time via Server-Sent Events while your answer is evaluated.',
+      'Get clear, step-by-step guidance after every answer without awkward waiting or vague advice.',
   },
   {
     icon: ShieldCheck,
-    title: 'Production Guardrails',
+    title: 'Private & Focused',
     description:
-      'Magic-byte PDF checks, page caps, token budgeting, rate limits, timeouts, and strict Zod validation.',
+      'Your resume stays grounded to your session, keeping every evaluation fair, relevant, and distraction-free.',
   },
   {
     icon: GitBranch,
-    title: 'Bounded Conditional Loops',
+    title: 'Smart Pacing',
     description:
-      'Smart routing caps follow-ups cleanly and prevents runaway agent loops or wasted API tokens.',
+      'Helpful follow-ups dig deeper when needed and move smoothly forward so practice stays productive.',
   },
   {
     icon: Database,
-    title: 'Cross-Session Memory',
+    title: 'Remembers Your Gaps',
     description:
-      'Weak, improving, and strong topics persist across interviews instead of resetting every chat.',
+      'Difficult concepts stay on your radar across sessions until you feel genuinely confident explaining them.',
   },
   {
     icon: Zap,
-    title: 'Rubric-Grounded Grading',
+    title: 'Actionable Evaluations',
     description:
-      'Every question ships with key points, red flags, and strong-answer signals for consistent feedback.',
+      'Know exactly what you explained well, what you missed, and what strong interviewers listen for.',
   },
   {
     icon: Sparkles,
-    title: 'Resume & JD Precision',
+    title: 'Built Around Your Resume',
     description:
-      'Zero fluff questions — every prompt ties directly to your actual projects, target stack, and skill gaps.',
+      'Skip generic question banks — every mock interview reflects your projects, stack, and target role.',
   },
 ];
 
@@ -134,7 +134,7 @@ export default function LandingPage() {
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-16 text-center">
         <span className="inline-flex items-center gap-2 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-300">
           <Sparkles className="h-3.5 w-3.5" />
-          Powered by LangGraph.js & Gemini 2.5 Flash
+          Your AI Interview Coach
         </span>
 
         <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.1] max-w-4xl mx-auto">
@@ -145,9 +145,9 @@ export default function LandingPage() {
         </h1>
 
         <p className="mt-6 text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-          Upload your resume and target job description. Four specialized AI agents
-          analyze your skill gaps, research recent company questions, coach you
-          with Socratic hints, and remember your weak spots across sessions.
+          Upload your resume and target role. RoleReady spots your skill gaps,
+          builds realistic questions, guides you with smart hints, and tracks
+          what to improve next.
         </p>
 
         <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
@@ -171,20 +171,20 @@ export default function LandingPage() {
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="text-center mb-10">
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Your 4-Agent Interview Pipeline
+            How RoleReady prepares you
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
-            Not a generic chatbot — a coordinated graph of specialized agents with real memory and guardrails.
+            Four simple steps designed to turn your resume into interview confidence.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           {AGENTS.map((agent) => {
             const Icon = agent.icon;
             return (
               <div
                 key={agent.step}
-                className="group relative rounded-2xl border border-zinc-800/90 bg-zinc-900/50 p-5 hover:border-zinc-700 hover:bg-zinc-900/80 transition-all"
+                className="group relative flex flex-col h-full rounded-2xl border border-zinc-800/90 bg-zinc-900/50 p-6 hover:border-zinc-700 hover:bg-zinc-900/80 transition-all"
               >
                 <div className="flex items-center justify-between mb-4">
                   <div
@@ -216,10 +216,10 @@ export default function LandingPage() {
         <div className="rounded-3xl border border-zinc-800/80 bg-zinc-900/35 p-6 sm:p-10">
           <div className="max-w-2xl mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Built like a production AI system
+              Everything you need to walk in prepared
             </h2>
             <p className="mt-2 text-sm text-zinc-400">
-              Engineered for reliability, observability, and real interview readiness.
+              Focused, practical practice built around your actual goals.
             </p>
           </div>
 
@@ -244,7 +244,7 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-zinc-800/70 py-8 mt-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
-          <span>RoleReady — MERN + LangGraph.js + Gemini API</span>
+          <span>RoleReady — Practice smarter, interview with confidence.</span>
           <Link to="/dashboard" className="text-zinc-400 hover:text-white transition-colors">
             Open Workspace →
           </Link>
