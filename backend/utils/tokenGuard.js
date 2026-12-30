@@ -106,3 +106,80 @@ export function applyContextGuardrail({
     },
   };
 }
+
+const DEFAULT_MAX_TRANSCRIPT_TOKENS =
+  Number(process.env.MAX_TRANSCRIPT_TOKENS) || 14000;
+
+/**
+ * Guards long (e.g., 10-question) interview transcripts before sending them to
+ * the final Evaluator Agent so the prompt never overflows the context window.
+ * Keeps the most recent turns when trimming is necessary because later
+ * questions (medium/hard scenarios) carry high evaluation signal.
+ */
+export function applyTranscriptGuardrail({
+  transcript = [],
+  maxTokens = DEFAULT_MAX_TRANSCRIPT_TOKENS,
+}) {
+  const formattedLines = (Array.isArray(transcript) ? transcript : []).map(
+    (entry) => {
+      const role = String(entry?.role || 'user').toUpperCase();
+      const content = String(entry?.content || '').trim();
+      return `${role}: ${content}`;
+    }
+  );
+
+  const fullText = formattedLines.join('\n');
+  const initialTokens = estimateTokens(fullText);
+
+  if (initialTokens <= maxTokens) {
+    return {
+      transcriptText: fullText,
+      tokenStats: {
+        initialTokens,
+        finalTokens: initialTokens,
+        maxTokenBudget: maxTokens,
+        wasTrimmed: false,
+        droppedMessages: 0,
+        warning: null,
+      },
+    };
+  }
+
+  // Reserve space for a brief trim notice, then preserve an opening slice + latest turns
+  const headerNotice =
+    '[...earlier transcript turns trimmed to fit context window budget...]\n';
+  const reserveTokens = estimateTokens(headerNotice);
+  const targetBudget = Math.max(maxTokens - reserveTokens, 200);
+
+  const keptLines = [];
+  let runningTokens = 0;
+
+  for (let i = formattedLines.length - 1; i >= 0; i--) {
+    const line = formattedLines[i];
+    const lineTokens = estimateTokens(line) + 1;
+    if (runningTokens + lineTokens > targetBudget) {
+      break;
+    }
+    keptLines.unshift(line);
+    runningTokens += lineTokens;
+  }
+
+  const droppedMessages = formattedLines.length - keptLines.length;
+  const transcriptText =
+    keptLines.length > 0
+      ? `${headerNotice}${keptLines.join('\n')}`
+      : trimToTokenBudget(fullText, maxTokens);
+  const finalTokens = estimateTokens(transcriptText);
+
+  return {
+    transcriptText,
+    tokenStats: {
+      initialTokens,
+      finalTokens,
+      maxTokenBudget: maxTokens,
+      wasTrimmed: true,
+      droppedMessages,
+      warning: `Transcript (${initialTokens} est. tokens) exceeded the ${maxTokens}-token budget; trimmed ${droppedMessages} earlier messages to ${finalTokens} est. tokens.`,
+    },
+  };
+}

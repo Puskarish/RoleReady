@@ -19,6 +19,58 @@ const transcriptMessageSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const questionItemSchema = new mongoose.Schema(
+  {
+    id: {
+      type: Number,
+    },
+    questionText: {
+      type: String,
+      trim: true,
+    },
+    // Kept for backwards compatibility with older sessions saved before the 10-Q upgrade
+    question: {
+      type: String,
+      trim: true,
+    },
+    topic: {
+      type: String,
+      trim: true,
+    },
+    subTopic: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    category: {
+      type: String,
+      enum: [
+        'fundamentals',
+        'resume_project',
+        'domain_logic',
+        'jd_gap',
+        'scenario_case',
+      ],
+      default: 'fundamentals',
+    },
+    difficulty: {
+      type: String,
+      enum: ['easy', 'medium', 'hard'],
+      default: 'medium',
+    },
+    rationale: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    expectedRubric: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+  },
+  { _id: false }
+);
+
 const interviewSessionSchema = new mongoose.Schema(
   {
     userId: {
@@ -31,6 +83,20 @@ const interviewSessionSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Target company or role is required'],
       trim: true,
+    },
+    roleTrack: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    experienceLevel: {
+      type: String,
+      trim: true,
+      default: 'Fresher / Intern',
+    },
+    corePillars: {
+      type: [String],
+      default: [],
     },
     resumeText: {
       type: String,
@@ -45,7 +111,7 @@ const interviewSessionSchema = new mongoose.Schema(
       default: null,
     },
     questions: {
-      type: [mongoose.Schema.Types.Mixed],
+      type: [questionItemSchema],
       default: [],
     },
     currentQuestionIndex: {
