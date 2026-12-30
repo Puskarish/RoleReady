@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
+  Brain,
   LayoutDashboard,
   PlusCircle,
   Menu,
@@ -14,12 +15,14 @@ import ThemeToggle from './ThemeToggle.jsx';
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/interview/new', label: 'New Interview', icon: PlusCircle },
+  { to: '/memory', label: 'Memory Bank', icon: Brain },
   { to: '/', label: 'Home', icon: Home },
 ];
 
 function getPageTitle(pathname) {
   if (pathname === '/dashboard') return 'Dashboard';
   if (pathname === '/interview/new') return 'New Interview Setup';
+  if (pathname === '/memory') return 'Memory Bank';
   if (pathname.startsWith('/interview/')) return 'Interview Session';
   return 'RoleReady';
 }

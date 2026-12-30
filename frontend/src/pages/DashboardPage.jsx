@@ -354,9 +354,12 @@ export default function DashboardPage() {
                   <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
                     Topics to Review
                   </h3>
-                  <span className="text-xs text-zinc-500">
-                    {memoryCounts.total} tracked
-                  </span>
+                  <Link
+                    to="/memory"
+                    className="text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  >
+                    View all ({memoryCounts.total}) →
+                  </Link>
                 </div>
 
                 {weakTopicsPreview.length === 0 ? (
