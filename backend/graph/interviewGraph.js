@@ -9,8 +9,28 @@ const DEFAULT_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 30000;
 const MAX_PARSE_RETRIES = 1;
 const MAX_HISTORY_MESSAGES = 10;
+export const EASY_MAX_FOLLOW_UPS = 1;
 export const MAX_FOLLOW_UPS = 2;
 export const DEFAULT_RECURSION_LIMIT = 10;
+
+export function getActiveQuestion(state) {
+  return state?.questions?.[state?.currentQuestionIndex] || null;
+}
+
+export function getMaxFollowUps(state) {
+  const difficulty = String(
+    getActiveQuestion(state)?.difficulty || 'medium'
+  ).toLowerCase();
+  return difficulty === 'easy' ? EASY_MAX_FOLLOW_UPS : MAX_FOLLOW_UPS;
+}
+
+function getQuestionText(item) {
+  return item?.questionText || item?.question || '';
+}
+
+function getQuestionTopic(item) {
+  return item?.subTopic || item?.topic || null;
+}
 
 // ---------------------------------------------------------------------------
 // 1. Shared Graph State (Annotation.Root)
@@ -211,16 +231,21 @@ function formatRecentHistory(chatHistory = []) {
     .join('\n');
 }
 
-function buildCoachUserPrompt(state, followUpsExhausted) {
+function buildCoachUserPrompt(state, followUpsExhausted, maxFollowUps) {
+  const activeQuestion = getActiveQuestion(state);
+  const difficulty = activeQuestion?.difficulty || 'medium';
+  const subTopic = getQuestionTopic(activeQuestion) || 'General';
+
   return [
     `Session ID: ${state.sessionId || 'unknown'}`,
-    `Current Follow-Up Count: ${state.followUpCount} (Max allowed: ${MAX_FOLLOW_UPS})`,
+    `Question Difficulty: ${difficulty} | Sub-topic: ${subTopic}`,
+    `Current Follow-Up Count: ${state.followUpCount} (Max allowed for "${difficulty}": ${maxFollowUps})`,
     followUpsExhausted
       ? 'IMPORTANT: Follow-up limit reached. Do NOT return "follow_up" — return either "next_question" (if now solid) or "stuck" (with a short, clear explanation).'
       : 'You may choose "follow_up", "next_question", or "stuck".',
     '',
     '=== CURRENT QUESTION ===',
-    state.currentQuestion || '(missing question)',
+    state.currentQuestion || getQuestionText(activeQuestion) || '(missing question)',
     '',
     '=== EXPECTED RUBRIC ===',
     JSON.stringify(state.rubric || {}, null, 2),
@@ -244,8 +269,7 @@ export function createCoachNode({ structuredModel } = {}) {
     if (!trimmedAnswer) {
       const reply =
         'It looks like you skipped this answer. Here is a quick nudge: try breaking the problem down step by step, or let me know if you want a brief explanation so we can move on.';
-      const fallbackTopic =
-        state.questions?.[state.currentQuestionIndex]?.topic || null;
+      const fallbackTopic = getQuestionTopic(getActiveQuestion(state));
 
       return {
         agentDecision: 'stuck',
@@ -268,13 +292,14 @@ export function createCoachNode({ structuredModel } = {}) {
       };
     }
 
-    const followUpsExhausted = state.followUpCount >= MAX_FOLLOW_UPS;
+    const maxFollowUps = getMaxFollowUps(state);
+    const followUpsExhausted = state.followUpCount >= maxFollowUps;
     const timeoutMs = Number(process.env.LLM_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
     const model = structuredModel || createCoachModel();
 
     const baseMessages = [
       new SystemMessage(COACH_SYSTEM_PROMPT),
-      new HumanMessage(buildCoachUserPrompt(state, followUpsExhausted)),
+      new HumanMessage(buildCoachUserPrompt(state, followUpsExhausted, maxFollowUps)),
     ];
 
     let lastError;
@@ -357,8 +382,7 @@ export function createCoachNode({ structuredModel } = {}) {
 
 export function createLogMemoryNode({ memoryModel = UserMemory } = {}) {
   return async function logMemoryNode(state) {
-    const activeQuestionTopic =
-      state.questions?.[state.currentQuestionIndex]?.topic || null;
+    const activeQuestionTopic = getQuestionTopic(getActiveQuestion(state));
     const topic = (state.detectedWeakTopic || activeQuestionTopic || '').trim();
 
     if (!topic) {
@@ -422,8 +446,9 @@ export function createLogMemoryNode({ memoryModel = UserMemory } = {}) {
 }
 
 export function advanceQuestionNode(state) {
+  const maxFollowUps = getMaxFollowUps(state);
   const forcedByLoopGuard =
-    state.agentDecision === 'follow_up' && state.followUpCount >= MAX_FOLLOW_UPS;
+    state.agentDecision === 'follow_up' && state.followUpCount >= maxFollowUps;
   const totalQuestions = Array.isArray(state.questions) ? state.questions.length : 0;
   const nextIndex = state.currentQuestionIndex + 1;
   const hasNextQuestion = totalQuestions > 0 && nextIndex < totalQuestions;
@@ -439,13 +464,14 @@ export function advanceQuestionNode(state) {
     reply: updatedReply,
     followUpCount: 0,
     currentQuestionIndex: hasNextQuestion ? nextIndex : state.currentQuestionIndex,
-    currentQuestion: nextItem ? nextItem.question : state.currentQuestion,
+    currentQuestion: nextItem ? getQuestionText(nextItem) : state.currentQuestion,
     rubric: nextItem ? nextItem.expectedRubric || null : state.rubric,
     isSessionComplete: totalQuestions > 0 ? !hasNextQuestion : false,
     traceSteps: [
       {
         node: 'advance_question',
         forcedByLoopGuard,
+        maxFollowUps,
         nextQuestionIndex: hasNextQuestion ? nextIndex : state.currentQuestionIndex,
         isSessionComplete: totalQuestions > 0 ? !hasNextQuestion : false,
       },
@@ -457,13 +483,15 @@ export function advanceQuestionNode(state) {
 // 5. Conditional Routing Edges (Bounded Loop + Memory Trigger)
 // ---------------------------------------------------------------------------
 export function routeAfterCoach(state) {
+  const maxFollowUps = getMaxFollowUps(state);
+
   // Always persist weak-topic memory first when candidate is stuck or a gap is detected
   if (state.agentDecision === 'stuck' || Boolean(state.detectedWeakTopic)) {
     return 'log_memory';
   }
 
-  // Bounded Loop Guardrail: force moving to next_question after MAX_FOLLOW_UPS
-  if (state.followUpCount >= MAX_FOLLOW_UPS) {
+  // Bounded Loop Guardrail: force moving to next_question after difficulty-based cap
+  if (state.followUpCount >= maxFollowUps) {
     return 'advance_question';
   }
 
@@ -475,11 +503,13 @@ export function routeAfterCoach(state) {
 }
 
 export function routeAfterMemory(state) {
+  const maxFollowUps = getMaxFollowUps(state);
+
   // Bounded Loop Guardrail applies after memory logging too
   if (
     state.agentDecision === 'next_question' ||
     state.agentDecision === 'stuck' ||
-    state.followUpCount >= MAX_FOLLOW_UPS
+    state.followUpCount >= maxFollowUps
   ) {
     return 'advance_question';
   }

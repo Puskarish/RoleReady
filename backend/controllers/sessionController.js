@@ -2,7 +2,10 @@ import mongoose from 'mongoose';
 import InterviewSession from '../models/InterviewSession.js';
 import { extractTextFromPdf } from '../utils/pdfExtractor.js';
 import { applyContextGuardrail } from '../utils/tokenGuard.js';
-import { analyzeSkillGap } from '../agents/gapAnalysisAgent.js';
+import {
+  analyzeSkillGap,
+  normalizeExperienceLevel,
+} from '../agents/gapAnalysisAgent.js';
 import { generateInterviewQuestions } from '../agents/questionGeneratorAgent.js';
 import {
   DEFAULT_RECURSION_LIMIT,
@@ -20,6 +23,9 @@ export async function uploadSession(req, res) {
 
   const companyRole = (req.body.companyRole || req.body.targetCompany || '').trim();
   const jdText = (req.body.jdText || '').trim();
+  const rawExperienceLevel = (req.body.experienceLevel || '').trim();
+  const normalizedUserExperienceLevel =
+    normalizeExperienceLevel(rawExperienceLevel);
   const userId = req.body.userId || null;
 
   if (!companyRole) {
@@ -68,11 +74,24 @@ export async function uploadSession(req, res) {
     resumeText,
     jdText: guardedJdText,
     companyRole,
+    experienceLevel: normalizedUserExperienceLevel,
   });
+
+  const resolvedRoleTrack = skillGap.detectedRoleTrack || null;
+  const resolvedExperienceLevel =
+    normalizedUserExperienceLevel ||
+    skillGap.inferredExperienceLevel ||
+    'Fresher / Intern';
+  const resolvedCorePillars = Array.isArray(skillGap.recommendedPillars)
+    ? skillGap.recommendedPillars
+    : [];
 
   const session = await InterviewSession.create({
     userId,
     companyRole,
+    roleTrack: resolvedRoleTrack,
+    experienceLevel: resolvedExperienceLevel,
+    corePillars: resolvedCorePillars,
     resumeText,
     jdText: guardedJdText,
     skillGap,
@@ -82,6 +101,9 @@ export async function uploadSession(req, res) {
   return res.status(201).json({
     sessionId: session._id,
     companyRole: session.companyRole,
+    roleTrack: session.roleTrack,
+    experienceLevel: session.experienceLevel,
+    corePillars: session.corePillars,
     pageCount,
     tokenStats: session.tokenStats,
     skillGap: session.skillGap,
@@ -118,12 +140,42 @@ export async function generateSessionQuestions(req, res) {
     });
   }
 
+  const overrideExperienceLevel = normalizeExperienceLevel(
+    req.body?.experienceLevel || ''
+  );
+  const resolvedRoleTrack =
+    (req.body?.roleTrack || '').trim() ||
+    session.roleTrack ||
+    session.skillGap?.detectedRoleTrack ||
+    null;
+  const resolvedExperienceLevel =
+    overrideExperienceLevel ||
+    session.experienceLevel ||
+    session.skillGap?.inferredExperienceLevel ||
+    'Fresher / Intern';
+  const resolvedCorePillars =
+    Array.isArray(session.corePillars) && session.corePillars.length > 0
+      ? session.corePillars
+      : Array.isArray(session.skillGap?.recommendedPillars)
+        ? session.skillGap.recommendedPillars
+        : [];
+
   const result = await generateInterviewQuestions({
     companyRole: session.companyRole,
+    jdText: session.jdText,
+    roleTrack: resolvedRoleTrack,
+    experienceLevel: resolvedExperienceLevel,
+    corePillars: resolvedCorePillars,
     skillGap: session.skillGap,
     userId: session.userId ? session.userId.toString() : null,
   });
 
+  session.roleTrack = result.roleTrack || resolvedRoleTrack;
+  session.experienceLevel = result.experienceLevel || resolvedExperienceLevel;
+  session.corePillars =
+    Array.isArray(result.corePillars) && result.corePillars.length > 0
+      ? result.corePillars
+      : resolvedCorePillars;
   session.questions = result.questions;
   session.currentQuestionIndex = 0;
   session.followUpCount = 0;
@@ -133,6 +185,9 @@ export async function generateSessionQuestions(req, res) {
   return res.status(200).json({
     sessionId: session._id,
     companyRole: session.companyRole,
+    roleTrack: session.roleTrack,
+    experienceLevel: session.experienceLevel,
+    corePillars: session.corePillars,
     questionCount: session.questions.length,
     researchSummary: result.researchSummary,
     toolCallsExecuted: result.toolCallsExecuted,
@@ -205,7 +260,7 @@ export async function chatInterviewSession(req, res) {
       userId: session.userId ? session.userId.toString() : null,
       questions: session.questions,
       currentQuestionIndex: activeIndex,
-      currentQuestion: activeQuestion?.question || '',
+      currentQuestion: activeQuestion?.questionText || activeQuestion?.question || '',
       rubric: activeQuestion?.expectedRubric || null,
       chatHistory: (session.transcript || []).map((entry) => ({
         role: entry.role,
@@ -334,6 +389,8 @@ export async function listSessions(req, res) {
       $project: {
         userId: 1,
         companyRole: 1,
+        roleTrack: 1,
+        experienceLevel: 1,
         currentQuestionIndex: 1,
         followUpCount: 1,
         isSessionComplete: 1,
@@ -351,6 +408,8 @@ export async function listSessions(req, res) {
     sessionId: item._id,
     userId: item.userId || null,
     companyRole: item.companyRole,
+    roleTrack: item.roleTrack || null,
+    experienceLevel: item.experienceLevel || 'Fresher / Intern',
     date: item.createdAt,
     updatedAt: item.updatedAt,
     status: deriveSessionStatus(item),
@@ -470,7 +529,7 @@ export async function chatInterviewSessionStream(req, res) {
     userId: session.userId ? session.userId.toString() : null,
     questions: session.questions,
     currentQuestionIndex: activeIndex,
-    currentQuestion: activeQuestion?.question || '',
+    currentQuestion: activeQuestion?.questionText || activeQuestion?.question || '',
     rubric: activeQuestion?.expectedRubric || null,
     chatHistory: (session.transcript || []).map((entry) => ({
       role: entry.role,
