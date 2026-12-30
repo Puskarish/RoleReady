@@ -5,8 +5,10 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Compass,
   FileText,
   FolderGit2,
+  Layers,
   Loader2,
   Sparkles,
   Target,
@@ -21,9 +23,15 @@ import {
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
+const EXPERIENCE_LEVELS = [
+  'Fresher / Intern',
+  '0–2 yrs',
+  '2+ yrs',
+];
+
 const UPLOAD_STEPS = [
   'Uploading your resume...',
-  'Reading your experience and job requirements...',
+  'Detecting role track, experience level, and pillars...',
   'Identifying your skill matches and gaps...',
 ];
 
@@ -34,6 +42,7 @@ export default function NewInterviewPage() {
   const [file, setFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [companyRole, setCompanyRole] = useState('');
+  const [experienceLevel, setExperienceLevel] = useState('');
   const [jdText, setJdText] = useState('');
 
   const [uploading, setUploading] = useState(false);
@@ -104,6 +113,7 @@ export default function NewInterviewPage() {
         file,
         companyRole: companyRole.trim(),
         jdText: jdText.trim(),
+        experienceLevel,
       });
       setResult(data);
     } catch (err) {
@@ -137,6 +147,18 @@ export default function NewInterviewPage() {
   }
 
   const skillGap = result?.skillGap || {};
+  const detectedRoleTrack =
+    result?.roleTrack || skillGap.detectedRoleTrack || 'General Technical Role';
+  const resolvedExperienceLevel =
+    result?.experienceLevel ||
+    skillGap.inferredExperienceLevel ||
+    'Fresher / Intern';
+  const corePillars =
+    Array.isArray(result?.corePillars) && result.corePillars.length > 0
+      ? result.corePillars
+      : Array.isArray(skillGap.recommendedPillars)
+        ? skillGap.recommendedPillars
+        : [];
 
   return (
     <AppShell>
@@ -246,23 +268,49 @@ export default function NewInterviewPage() {
               </div>
             </div>
 
-            {/* Target Company & Role */}
-            <div>
-              <label
-                htmlFor="companyRole"
-                className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2"
-              >
-                Target Company & Role
-              </label>
-              <input
-                id="companyRole"
-                type="text"
-                value={companyRole}
-                onChange={(e) => setCompanyRole(e.target.value)}
-                placeholder="e.g., Razorpay — Backend Engineer (Node.js)"
-                disabled={uploading}
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-white dark:placeholder:text-zinc-500 dark:focus:bg-zinc-950 disabled:opacity-50"
-              />
+            {/* Target Company & Role + Optional Experience Level */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="companyRole"
+                  className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2"
+                >
+                  Target Company & Role
+                </label>
+                <input
+                  id="companyRole"
+                  type="text"
+                  value={companyRole}
+                  onChange={(e) => setCompanyRole(e.target.value)}
+                  placeholder="e.g., Razorpay — Backend Engineer (Node.js)"
+                  disabled={uploading}
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-white dark:placeholder:text-zinc-500 dark:focus:bg-zinc-950 disabled:opacity-50"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="experienceLevel"
+                  className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2"
+                >
+                  Experience Level{' '}
+                  <span className="text-xs font-normal text-zinc-500">(optional)</span>
+                </label>
+                <select
+                  id="experienceLevel"
+                  value={experienceLevel}
+                  onChange={(e) => setExperienceLevel(e.target.value)}
+                  disabled={uploading}
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-3 text-sm text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-white dark:focus:bg-zinc-950 disabled:opacity-50"
+                >
+                  <option value="">Auto-detect from resume/JD</option>
+                  {EXPERIENCE_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* JD Textarea */}
@@ -355,7 +403,7 @@ export default function NewInterviewPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 { label: 'Target Role', value: result.companyRole, span: true },
-                { label: 'Resume Pages', value: result.pageCount ?? '—' },
+                { label: 'Experience Level', value: resolvedExperienceLevel },
                 {
                   label: 'Matched / Gaps',
                   value: `${skillGap.matchedSkills?.length || 0} / ${skillGap.missingSkills?.length || 0}`,
@@ -375,6 +423,50 @@ export default function NewInterviewPage() {
                   </p>
                 </div>
               ))}
+            </div>
+
+            {/* Detected Role Track & Core Pillars */}
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 dark:border-indigo-500/25 dark:bg-indigo-500/10 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Detected Role Track
+                  </h3>
+                </div>
+                <span className="inline-flex items-center rounded-full border border-indigo-300 bg-white px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-400/35 dark:bg-zinc-950/70 dark:text-indigo-300">
+                  {detectedRoleTrack}
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-center gap-1.5 mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                  <Layers className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Interview Core Pillars ({corePillars.length})</span>
+                </div>
+                {corePillars.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {corePillars.map((pillar) => (
+                      <span
+                        key={pillar}
+                        className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 dark:border-indigo-500/25 dark:bg-zinc-950/60 dark:text-indigo-200"
+                      >
+                        {pillar}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500">
+                    Pillars will be derived from the role and job description.
+                  </p>
+                )}
+              </div>
+
+              <p className="text-[11px] text-indigo-800/80 dark:text-indigo-200/75">
+                Next step builds 10 role-adaptive questions calibrated to{' '}
+                <span className="font-semibold">{resolvedExperienceLevel}</span>{' '}
+                (Q1–Q3 Easy, Q4–Q7 Medium, Q8–Q10 Hard).
+              </p>
             </div>
 
             {/* Matched & Missing Skills */}

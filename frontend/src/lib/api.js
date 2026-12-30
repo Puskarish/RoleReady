@@ -38,11 +38,19 @@ export async function fetchMemory({ status } = {}) {
   return parseApiResponse(response);
 }
 
-export async function uploadResumeSession({ file, companyRole, jdText }) {
+export async function uploadResumeSession({
+  file,
+  companyRole,
+  jdText,
+  experienceLevel = '',
+}) {
   const formData = new FormData();
   formData.append('resume', file);
   formData.append('companyRole', companyRole);
   formData.append('jdText', jdText);
+  if (experienceLevel) {
+    formData.append('experienceLevel', experienceLevel);
+  }
 
   const response = await fetch(`${API_BASE}/sessions/upload`, {
     method: 'POST',
@@ -51,12 +59,13 @@ export async function uploadResumeSession({ file, companyRole, jdText }) {
   return parseApiResponse(response);
 }
 
-export async function generateSessionQuestions(sessionId) {
+export async function generateSessionQuestions(sessionId, options = {}) {
   const response = await fetch(
     `${API_BASE}/sessions/${sessionId}/generate-questions`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(options),
     }
   );
   return parseApiResponse(response);
