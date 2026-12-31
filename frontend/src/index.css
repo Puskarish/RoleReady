@@ -47,6 +47,11 @@
 }
 
 @media print {
+  @page {
+    background: #ffffff;
+    margin: 10mm;
+  }
+
   html,
   body,
   #root {
@@ -56,12 +61,22 @@
     print-color-adjust: exact;
   }
 
+  .print-surface {
+    background: #ffffff !important;
+    color: #18181b !important;
+  }
+
   .print-card {
     background: #ffffff !important;
     border-color: #e4e4e7 !important;
     box-shadow: none !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .print-checkbox {
+    background: #ffffff !important;
+    border-color: #a1a1aa !important;
   }
 
   .print-muted {

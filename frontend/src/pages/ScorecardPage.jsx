@@ -186,7 +186,7 @@ export default function ScorecardPage() {
     session?.experienceLevel || session?.skillGap?.inferredExperienceLevel || null;
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-200">
+    <div className="print-surface min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-200">
       {/* Top Navbar (hidden when printing) */}
       <header className="print:hidden sticky top-0 z-20 border-b border-zinc-200 bg-white/85 dark:border-zinc-800/80 dark:bg-zinc-950/85 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
@@ -224,7 +224,7 @@ export default function ScorecardPage() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 print:py-2 print:px-0 space-y-6 print:space-y-4">
         {loading && (
           <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/50 p-14 flex flex-col items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
             <Loader2 className="h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400" />
@@ -342,7 +342,7 @@ export default function ScorecardPage() {
             </section>
 
             {/* Difficulty Breakdown Strip */}
-            <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <section className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 print:gap-3">
               {TIER_META.map(({ key, label, accent }) => {
                 const tier = report.difficultyBreakdown?.[key] || {
                   score: null,
@@ -455,7 +455,7 @@ export default function ScorecardPage() {
                         className={`mt-0.5 h-5 w-5 shrink-0 rounded-md border flex items-center justify-center transition-colors ${
                           checked
                             ? 'border-emerald-500 bg-emerald-500 text-white'
-                            : 'border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900'
+                            : 'print-checkbox border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900'
                         }`}
                       >
                         {checked && <Check className="h-3.5 w-3.5" />}
