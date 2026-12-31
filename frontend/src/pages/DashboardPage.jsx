@@ -302,7 +302,11 @@ export default function DashboardPage() {
                           >
                             <td className="px-5 py-3.5">
                               <Link
-                                to={`/interview/${session.sessionId}`}
+                                to={
+                                  session.hasReport
+                                    ? `/interview/${session.sessionId}/report`
+                                    : `/interview/${session.sessionId}`
+                                }
                                 className="font-medium text-zinc-900 group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-300 transition-colors block"
                               >
                                 {session.companyRole}
@@ -333,7 +337,11 @@ export default function DashboardPage() {
                             </td>
                             <td className="px-4 py-3.5 text-right">
                               <Link
-                                to={`/interview/${session.sessionId}`}
+                                to={
+                                  session.hasReport
+                                    ? `/interview/${session.sessionId}/report`
+                                    : `/interview/${session.sessionId}`
+                                }
                                 aria-label={`Open ${session.companyRole}`}
                                 className="inline-flex rounded-md p-1 text-zinc-400 group-hover:text-indigo-600 dark:text-zinc-500 dark:group-hover:text-indigo-300 transition-colors"
                               >

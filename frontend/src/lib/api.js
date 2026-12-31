@@ -71,6 +71,15 @@ export async function generateSessionQuestions(sessionId, options = {}) {
   return parseApiResponse(response);
 }
 
+export async function endInterviewSession(sessionId, options = {}) {
+  const response = await fetch(`${API_BASE}/sessions/${sessionId}/end`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(options),
+  });
+  return parseApiResponse(response);
+}
+
 /**
  * Parses a single raw SSE event block (lines like "event: status" and "data: {...}").
  * Supports multi-line "data:" payloads per the SSE specification.

@@ -3,6 +3,7 @@ import LandingPage from './pages/LandingPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import NewInterviewPage from './pages/NewInterviewPage.jsx';
 import LiveInterviewPage from './pages/LiveInterviewPage.jsx';
+import ScorecardPage from './pages/ScorecardPage.jsx';
 import MemoryBankPage from './pages/MemoryBankPage.jsx';
 
 export default function App() {
@@ -13,6 +14,7 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/interview/new" element={<NewInterviewPage />} />
         <Route path="/interview/:sessionId" element={<LiveInterviewPage />} />
+        <Route path="/interview/:sessionId/report" element={<ScorecardPage />} />
         <Route path="/memory" element={<MemoryBankPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

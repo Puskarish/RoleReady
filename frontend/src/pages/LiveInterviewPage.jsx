@@ -23,6 +23,7 @@ import {
 import RoleReadyLogo from '../components/RoleReadyLogo.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import {
+  endInterviewSession,
   fetchSessionById,
   generateSessionQuestions,
   streamInterviewChat,
@@ -131,6 +132,8 @@ export default function LiveInterviewPage() {
   const [sessionMemoriesLogged, setSessionMemoriesLogged] = useState([]);
   const [mobileTab, setMobileTab] = useState('chat'); // 'chat' | 'trace'
   const [endModalOpen, setEndModalOpen] = useState(false);
+  const [endingSession, setEndingSession] = useState(false);
+  const [endError, setEndError] = useState(null);
 
   const chatEndRef = useRef(null);
   const traceEndRef = useRef(null);
@@ -508,6 +511,24 @@ export default function LiveInterviewPage() {
     sendAnswer(failedAnswer, { isRetry: true });
   };
 
+  const handleEndAndEvaluate = async () => {
+    setEndingSession(true);
+    setEndError(null);
+    activeAbortRef.current?.abort();
+
+    try {
+      await endInterviewSession(sessionId);
+      navigate(`/interview/${sessionId}/report`);
+    } catch (err) {
+      setEndError(
+        err.message || 'Could not generate your final scorecard. Please try again.'
+      );
+      setEndModalOpen(true);
+    } finally {
+      setEndingSession(false);
+    }
+  };
+
   const answeredCount = messages.filter((m) => m.role === 'user').length;
   const latestTraceRunning = traceGroups.some((g) => g.status === 'running');
 
@@ -764,7 +785,7 @@ export default function LiveInterviewPage() {
                         Interview Complete — All {totalQuestions} questions covered!
                       </p>
                       <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
-                        Review your weak topics in the Memory Bank or head back to the Dashboard. Full AI scorecard reports unlock in Day 9.
+                        Your interview is wrapped up. Generate your personalized scorecard and 7-day study plan.
                       </p>
                     </div>
                   </div>
@@ -775,12 +796,21 @@ export default function LiveInterviewPage() {
                     >
                       Memory Bank
                     </Link>
-                    <Link
-                      to="/dashboard"
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                    <button
+                      type="button"
+                      onClick={handleEndAndEvaluate}
+                      disabled={endingSession}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
                     >
-                      Dashboard
-                    </Link>
+                      {endingSession ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Evaluating...
+                        </>
+                      ) : (
+                        <span>View Scorecard</span>
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1154,26 +1184,38 @@ export default function LiveInterviewPage() {
             </div>
 
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-              Full AI scorecard evaluation arrives in Day 9 — for now, ending takes you back to the Dashboard where you can resume anytime.
+              Ending now evaluates your answers so far and opens your personalized scorecard and 7-day study plan.
             </p>
+
+            {endError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10 p-2.5 text-xs text-rose-700 dark:text-rose-300">
+                {endError}
+              </div>
+            )}
 
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
               <button
                 type="button"
+                disabled={endingSession}
                 onClick={() => setEndModalOpen(false)}
-                className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-50"
               >
                 Continue Interview
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  activeAbortRef.current?.abort();
-                  navigate('/dashboard');
-                }}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+                disabled={endingSession}
+                onClick={handleEndAndEvaluate}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
               >
-                End &amp; Go to Dashboard
+                {endingSession ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Generating Scorecard...
+                  </>
+                ) : (
+                  <span>End &amp; View Scorecard</span>
+                )}
               </button>
             </div>
           </div>
