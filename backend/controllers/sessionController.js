@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import InterviewSession from '../models/InterviewSession.js';
+import UserMemory from '../models/UserMemory.js';
 import { extractTextFromPdf } from '../utils/pdfExtractor.js';
 import { applyContextGuardrail } from '../utils/tokenGuard.js';
 import {
@@ -7,6 +8,7 @@ import {
   normalizeExperienceLevel,
 } from '../agents/gapAnalysisAgent.js';
 import { generateInterviewQuestions } from '../agents/questionGeneratorAgent.js';
+import { evaluateInterviewSession } from '../agents/evaluatorAgent.js';
 import {
   DEFAULT_RECURSION_LIMIT,
   interviewGraph,
@@ -632,4 +634,110 @@ export async function chatInterviewSessionStream(req, res) {
       res.end();
     }
   }
+}
+
+export async function endInterviewSession(req, res) {
+  const { sessionId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+    return res.status(400).json({ error: 'Invalid sessionId format.' });
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      error: 'Database is not connected. Cannot evaluate or finalize session.',
+    });
+  }
+
+  const session = await InterviewSession.findById(sessionId);
+  if (!session) {
+    return res.status(404).json({ error: 'Interview session not found.' });
+  }
+
+  if (!Array.isArray(session.questions) || session.questions.length === 0) {
+    return res.status(400).json({
+      error: 'No interview questions found for this session. Cannot generate a report.',
+    });
+  }
+
+  const forceRegenerate = Boolean(req.body?.forceRegenerate);
+
+  // Return cached report immediately unless caller explicitly asks to regenerate
+  if (session.finalReport && !forceRegenerate) {
+    return res.status(200).json({
+      sessionId: session._id,
+      companyRole: session.companyRole,
+      roleTrack: session.roleTrack || null,
+      experienceLevel: session.experienceLevel || 'Fresher / Intern',
+      status: 'completed',
+      finalReport: session.finalReport,
+      cached: true,
+    });
+  }
+
+  const { report, tokenStats } = await evaluateInterviewSession({
+    companyRole: session.companyRole,
+    roleTrack: session.roleTrack || session.skillGap?.detectedRoleTrack || null,
+    experienceLevel:
+      session.experienceLevel ||
+      session.skillGap?.inferredExperienceLevel ||
+      'Fresher / Intern',
+    corePillars: session.corePillars || [],
+    questions: session.questions,
+    transcript: session.transcript || [],
+  });
+
+  const { memoryUpdates = [], ...reportCore } = report;
+  const finalReport = {
+    ...reportCore,
+    tokenStats,
+    evaluatedAt: new Date().toISOString(),
+  };
+
+  session.finalReport = finalReport;
+  session.isSessionComplete = true;
+  await session.save();
+
+  // Fail-soft update of UserMemory mastery states for authenticated sessions
+  let memoryUpdatesApplied = 0;
+  if (
+    session.userId &&
+    mongoose.Types.ObjectId.isValid(session.userId.toString()) &&
+    memoryUpdates.length > 0
+  ) {
+    for (const item of memoryUpdates) {
+      const topic = String(item?.topic || '').trim();
+      if (!topic) continue;
+
+      try {
+        await UserMemory.findOneAndUpdate(
+          { userId: session.userId, topic },
+          {
+            $set: {
+              status: item.status,
+              notes: `Session ${session._id}: ${item.note}`,
+              lastTestedAt: new Date(),
+            },
+          },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+        memoryUpdatesApplied++;
+      } catch (err) {
+        console.warn(
+          `[EndSession] Failed to update UserMemory for "${topic}": ${err.message}`
+        );
+      }
+    }
+  }
+
+  return res.status(200).json({
+    sessionId: session._id,
+    companyRole: session.companyRole,
+    roleTrack: session.roleTrack || null,
+    experienceLevel: session.experienceLevel || 'Fresher / Intern',
+    status: 'completed',
+    finalReport,
+    memoryUpdatesApplied,
+    cached: false,
+  });
 }

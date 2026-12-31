@@ -7,6 +7,7 @@ import { resumeUpload } from '../middleware/upload.js';
 import {
   chatInterviewSession,
   chatInterviewSessionStream,
+  endInterviewSession,
   generateSessionQuestions,
   getSessionById,
   listSessions,
@@ -23,5 +24,6 @@ router.post('/upload', uploadRateLimiter, resumeUpload.single('resume'), uploadS
 router.post('/:sessionId/generate-questions', aiActionRateLimiter, generateSessionQuestions);
 router.post('/:sessionId/chat', aiActionRateLimiter, chatInterviewSession);
 router.post('/:sessionId/chat-stream', aiActionRateLimiter, chatInterviewSessionStream);
+router.post('/:sessionId/end', aiActionRateLimiter, endInterviewSession);
 
 export default router;
