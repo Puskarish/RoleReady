@@ -5,6 +5,10 @@ import {
   applyTranscriptGuardrail,
   estimateTokens,
 } from '../utils/tokenGuard.js';
+import {
+  invokeWithResilience,
+  toUserFriendlyLlmError,
+} from '../utils/llmResilience.js';
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 45000;
@@ -337,9 +341,9 @@ export async function evaluateInterviewSession(
           ];
 
     try {
-      const rawOutput = await runWithTimeout(
+      const rawOutput = await invokeWithResilience(
         (signal) => model.invoke(messages, { signal }),
-        timeoutMs
+        { timeoutMs, label: 'EvaluatorAgent' }
       );
 
       const parsed = evaluationReportSchema.parse(rawOutput);
@@ -376,9 +380,7 @@ export async function evaluateInterviewSession(
         throw err;
       }
 
-      const err = new Error(`Evaluator agent failed: ${error.message}`);
-      err.statusCode = 502;
-      throw err;
+      throw toUserFriendlyLlmError(error, 'EvaluatorAgent');
     }
   }
 }

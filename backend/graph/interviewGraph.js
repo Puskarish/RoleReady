@@ -4,6 +4,10 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import UserMemory from '../models/UserMemory.js';
+import {
+  invokeWithResilience,
+  toUserFriendlyLlmError,
+} from '../utils/llmResilience.js';
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 30000;
@@ -318,9 +322,9 @@ export function createCoachNode({ structuredModel } = {}) {
             ];
 
       try {
-        const rawOutput = await runWithTimeout(
+        const rawOutput = await invokeWithResilience(
           (signal) => model.invoke(messages, { signal }),
-          timeoutMs
+          { timeoutMs, label: 'CoachNode' }
         );
 
         const evaluation = coachEvaluationSchema.parse(rawOutput);
@@ -372,9 +376,7 @@ export function createCoachNode({ structuredModel } = {}) {
           throw err;
         }
 
-        const err = new Error(`Coach node failed: ${error.message}`);
-        err.statusCode = 502;
-        throw err;
+        throw toUserFriendlyLlmError(error, 'CoachNode');
       }
     }
   };

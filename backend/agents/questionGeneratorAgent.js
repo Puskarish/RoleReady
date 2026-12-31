@@ -4,6 +4,10 @@ import { HumanMessage, SystemMessage, ToolMessage } from '@langchain/core/messag
 import { webSearchTool } from '../tools/webSearchTool.js';
 import { createUserMemoryTool } from '../tools/getUserMemoryTool.js';
 import { trimToTokenBudget } from '../utils/tokenGuard.js';
+import {
+  invokeWithResilience,
+  toUserFriendlyLlmError,
+} from '../utils/llmResilience.js';
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 60000;
@@ -462,16 +466,12 @@ export async function generateInterviewQuestions(
   for (let step = 0; step < MAX_REACT_STEPS; step++) {
     let aiMessage;
     try {
-      aiMessage = await runWithTimeout(
+      aiMessage = await invokeWithResilience(
         (signal) => reactModel.invoke(messages, { signal }),
-        timeoutMs,
-        'Question-Generator ReAct step'
+        { timeoutMs, label: 'QuestionGeneratorAgent:ReAct' }
       );
     } catch (error) {
-      if (error.statusCode) throw error;
-      const err = new Error(`Question-Generator agent failed during reasoning: ${error.message}`);
-      err.statusCode = 502;
-      throw err;
+      throw toUserFriendlyLlmError(error, 'QuestionGeneratorAgent:ReAct');
     }
 
     messages.push(aiMessage);
@@ -543,10 +543,9 @@ export async function generateInterviewQuestions(
           ];
 
     try {
-      const rawOutput = await runWithTimeout(
+      const rawOutput = await invokeWithResilience(
         (signal) => formatterModel.invoke(promptMessages, { signal }),
-        timeoutMs,
-        'Question-Generator formatting step'
+        { timeoutMs, label: 'QuestionGeneratorAgent:Format' }
       );
 
       const validated = questionSetSchema.parse(rawOutput);
@@ -578,9 +577,7 @@ export async function generateInterviewQuestions(
         throw err;
       }
 
-      const err = new Error(`Question-Generator agent failed: ${error.message}`);
-      err.statusCode = 502;
-      throw err;
+      throw toUserFriendlyLlmError(error, 'QuestionGeneratorAgent:Format');
     }
   }
 }

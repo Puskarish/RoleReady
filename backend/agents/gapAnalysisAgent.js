@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import {
+  invokeWithResilience,
+  toUserFriendlyLlmError,
+} from '../utils/llmResilience.js';
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 30000;
@@ -254,9 +258,9 @@ export async function analyzeSkillGap(
           ];
 
     try {
-      const rawOutput = await runWithTimeout(
+      const rawOutput = await invokeWithResilience(
         (signal) => model.invoke(messages, { signal }),
-        timeoutMs
+        { timeoutMs, label: 'GapAnalysisAgent' }
       );
 
       // Final local Zod verification so malformed objects never slip into MongoDB
@@ -294,9 +298,7 @@ export async function analyzeSkillGap(
         throw err;
       }
 
-      const err = new Error(`Gap-Analysis agent failed: ${error.message}`);
-      err.statusCode = 502;
-      throw err;
+      throw toUserFriendlyLlmError(error, 'GapAnalysisAgent');
     }
   }
 }
