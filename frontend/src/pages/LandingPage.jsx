@@ -269,12 +269,20 @@ export default function LandingPage() {
       <footer className="border-t border-zinc-200 dark:border-zinc-800/70 py-7">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
           <span>RoleReady — Practice smarter, interview with confidence.</span>
-          <Link
-            to="/dashboard"
-            className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
-          >
-            Open Workspace →
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/support"
+              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
+            >
+              Help &amp; Support
+            </Link>
+            <Link
+              to="/dashboard"
+              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
+            >
+              Open Workspace →
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

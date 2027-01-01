@@ -27,3 +27,17 @@ export const aiActionRateLimiter = rateLimit({
     error: 'Too many AI generation requests from this IP. Please wait a few minutes and try again.',
   },
 });
+
+/**
+ * Lightweight rate limiter for public support ticket submissions.
+ * Prevents spam flooding the SupportTicket collection.
+ */
+export const supportRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many support submissions from this IP. Please wait a few minutes before sending another.',
+  },
+});

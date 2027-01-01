@@ -1,4 +1,5 @@
-const API_BASE = '/api';
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_BASE = `${API_ORIGIN}/api`;
 
 async function parseApiResponse(response) {
   let data = null;
@@ -76,6 +77,20 @@ export async function endInterviewSession(sessionId, options = {}) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
+  });
+  return parseApiResponse(response);
+}
+
+export async function fetchHealth() {
+  const response = await fetch(`${API_BASE}/health`);
+  return parseApiResponse(response);
+}
+
+export async function submitSupportTicket({ name, email, category, message }) {
+  const response = await fetch(`${API_BASE}/support`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, category, message }),
   });
   return parseApiResponse(response);
 }

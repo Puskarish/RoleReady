@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Brain,
+  HelpCircle,
   LayoutDashboard,
   PlusCircle,
   Menu,
@@ -16,6 +17,7 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/interview/new', label: 'New Interview', icon: PlusCircle },
   { to: '/memory', label: 'Memory Bank', icon: Brain },
+  { to: '/support', label: 'Help & Support', icon: HelpCircle },
   { to: '/', label: 'Home', icon: Home },
 ];
 
@@ -23,6 +25,8 @@ function getPageTitle(pathname) {
   if (pathname === '/dashboard') return 'Dashboard';
   if (pathname === '/interview/new') return 'New Interview Setup';
   if (pathname === '/memory') return 'Memory Bank';
+  if (pathname === '/support') return 'Help & Support';
+  if (pathname.endsWith('/report')) return 'Interview Scorecard';
   if (pathname.startsWith('/interview/')) return 'Interview Session';
   return 'RoleReady';
 }
