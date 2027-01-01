@@ -70,7 +70,9 @@ const TRACE_KIND_STYLES = {
 
 function getMaxFollowUpsForQuestion(question) {
   const diff = String(question?.difficulty || 'medium').toLowerCase();
-  return diff === 'easy' ? 1 : 2;
+  if (diff === 'easy') return 1;
+  if (diff === 'hard') return 3;
+  return 2;
 }
 
 function getQuestionText(question) {
@@ -131,6 +133,7 @@ export default function LiveInterviewPage() {
   const [traceGroups, setTraceGroups] = useState([]);
   const [sessionMemoriesLogged, setSessionMemoriesLogged] = useState([]);
   const [mobileTab, setMobileTab] = useState('chat'); // 'chat' | 'trace'
+  const [showTracePanel, setShowTracePanel] = useState(false);
   const [endModalOpen, setEndModalOpen] = useState(false);
   const [endingSession, setEndingSession] = useState(false);
   const [endError, setEndError] = useState(null);
@@ -362,8 +365,8 @@ export default function LiveInterviewPage() {
                       snapshotDiff.charAt(0).toUpperCase() + snapshotDiff.slice(1)
                     })`,
                     subtitle:
-                      usedFollowUps >= snapshotMaxFollowUps && decision !== 'next_question'
-                        ? 'Follow-up limit reached — progressing to avoid loop'
+                      decision !== 'follow_up' && usedFollowUps >= snapshotMaxFollowUps
+                        ? 'Follow-up round completed — moving to the next question'
                         : `Within ${snapshotDiff}-difficulty follow-up cap`,
                     timestamp,
                   });
@@ -639,15 +642,31 @@ export default function LiveInterviewPage() {
             </div>
           </div>
 
-          {/* Right: Theme + End Interview */}
+          {/* Right: Optional Coach Steps Toggle + Theme + End Interview */}
           <div className="flex items-center gap-2 shrink-0">
+            {totalQuestions > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowTracePanel((prev) => !prev)}
+                className={`hidden lg:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  showTracePanel
+                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'
+                }`}
+              >
+                <Activity
+                  className={`h-3.5 w-3.5 ${latestTraceRunning ? 'text-indigo-500 animate-pulse' : ''}`}
+                />
+                <span>{showTracePanel ? 'Hide Steps' : 'Coach Steps'}</span>
+              </button>
+            )}
             <ThemeToggle />
             <button
               type="button"
               onClick={() => setEndModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 transition-colors"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 transition-colors"
             >
-              <Flag className="h-3.5 w-3.5" />
+              <Flag className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden sm:inline">End Interview</span>
             </button>
           </div>
@@ -725,13 +744,17 @@ export default function LiveInterviewPage() {
           </div>
         </div>
       ) : (
-        /* Split-Screen Workspace */
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] overflow-hidden">
+        /* Split-Screen Workspace (Trace panel collapsible on desktop, off by default) */
+        <div
+          className={`flex-1 min-h-0 grid grid-cols-1 overflow-hidden ${
+            showTracePanel ? 'lg:grid-cols-[minmax(0,1fr)_380px]' : 'lg:grid-cols-1'
+          }`}
+        >
           {/* LEFT / MAIN PANE: Interview Chat */}
           <section
-            className={`min-h-0 flex flex-col border-r border-zinc-200 dark:border-zinc-800/80 ${
-              mobileTab === 'chat' ? 'flex' : 'hidden lg:flex'
-            }`}
+            className={`min-h-0 flex flex-col ${
+              showTracePanel ? 'lg:border-r lg:border-zinc-200 lg:dark:border-zinc-800/80' : ''
+            } ${mobileTab === 'chat' ? 'flex' : 'hidden lg:flex'}`}
           >
             {/* Current Question Highlight Card */}
             {activeQuestion && !isSessionComplete && (
@@ -790,17 +813,11 @@ export default function LiveInterviewPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <Link
-                      to="/memory"
-                      className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-zinc-950/60 dark:text-emerald-200"
-                    >
-                      Memory Bank
-                    </Link>
                     <button
                       type="button"
                       onClick={handleEndAndEvaluate}
                       disabled={endingSession}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60 shadow-sm shadow-emerald-500/20"
                     >
                       {endingSession ? (
                         <>
@@ -808,7 +825,7 @@ export default function LiveInterviewPage() {
                           Evaluating...
                         </>
                       ) : (
-                        <span>View Scorecard</span>
+                        <span>Evaluate Score</span>
                       )}
                     </button>
                   </div>
@@ -970,10 +987,14 @@ export default function LiveInterviewPage() {
             </form>
           </section>
 
-          {/* RIGHT PANE: Live Agent Trace Panel */}
+          {/* RIGHT PANE: Optional Live Coach Steps (Trace) Panel */}
           <aside
             className={`min-h-0 flex flex-col bg-zinc-100/60 dark:bg-zinc-950 ${
-              mobileTab === 'trace' ? 'flex' : 'hidden lg:flex'
+              mobileTab === 'trace'
+                ? 'flex'
+                : showTracePanel
+                  ? 'hidden lg:flex'
+                  : 'hidden'
             }`}
           >
             <div className="shrink-0 px-4 py-3.5 border-b border-zinc-200 bg-white/80 dark:border-zinc-800/80 dark:bg-zinc-900/50 flex items-center justify-between gap-2">
@@ -1021,7 +1042,7 @@ export default function LiveInterviewPage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <ShieldCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                      <span>Guardrail check (1/1 Easy, 1/2 Medium/Hard)</span>
+                      <span>Follow-up pacing (1 Easy, 2 Med, 3 Hard)</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Brain className="h-3.5 w-3.5 text-violet-500 shrink-0" />

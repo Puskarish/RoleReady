@@ -190,7 +190,7 @@ export default function LandingPage() {
       </div>
 
       {/* 4-Step Cards */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+      <section id="how-it-works" className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
         <div className="text-center mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white tracking-tight">
             How RoleReady prepares you
@@ -265,23 +265,101 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-zinc-200 dark:border-zinc-800/70 py-7">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
-          <span>RoleReady — Practice smarter, interview with confidence.</span>
-          <div className="flex items-center gap-4">
-            <Link
-              to="/support"
-              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
-            >
-              Help &amp; Support
-            </Link>
-            <Link
-              to="/dashboard"
-              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
-            >
-              Open Workspace →
-            </Link>
+      {/* Standard Multi-Column SaaS Footer */}
+      <footer className="border-t border-zinc-200 bg-white/60 dark:border-zinc-800/70 dark:bg-zinc-950/60 mt-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+            {/* Brand Column */}
+            <div className="col-span-2 md:col-span-1 space-y-3">
+              <Link to="/" className="inline-block">
+                <RoleReadyLogo />
+              </Link>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-[220px]">
+                Practice smarter with personalized mock interviews, guided hints, and clear readiness scorecards.
+              </p>
+            </div>
+
+            {/* Product */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-900 dark:text-zinc-200">
+                Product
+              </h3>
+              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+                <li>
+                  <Link to="/dashboard" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    Dashboard
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/interview/new" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    New Interview
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/memory" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    Memory Bank
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/#how-it-works" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    How It Works
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Support */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-900 dark:text-zinc-200">
+                Support
+              </h3>
+              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+                <li>
+                  <Link to="/support" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    Help &amp; FAQ
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/contact" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    Contact Us
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/support#report" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    Report an Issue
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Company & Legal */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-900 dark:text-zinc-200">
+                Company
+              </h3>
+              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+                <li>
+                  <Link to="/about" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    About Us
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/privacy" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/terms" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                    Terms of Service
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-10 pt-6 border-t border-zinc-200 dark:border-zinc-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+            <span>© {new Date().getFullYear()} RoleReady. All rights reserved.</span>
+            <span>Practice smarter, interview with confidence.</span>
           </div>
         </div>
       </footer>

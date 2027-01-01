@@ -26,15 +26,28 @@ function getPageTitle(pathname) {
   if (pathname === '/interview/new') return 'New Interview Setup';
   if (pathname === '/memory') return 'Memory Bank';
   if (pathname === '/support') return 'Help & Support';
+  if (pathname === '/contact') return 'Contact Us';
+  if (pathname === '/about') return 'About RoleReady';
+  if (pathname === '/privacy') return 'Privacy Policy';
+  if (pathname === '/terms') return 'Terms of Service';
   if (pathname.endsWith('/report')) return 'Interview Scorecard';
   if (pathname.startsWith('/interview/')) return 'Interview Session';
   return 'RoleReady';
 }
 
+const HIDE_TOPBAR_NEW_CTA = new Set([
+  '/interview/new',
+  '/dashboard',
+  '/memory',
+]);
+
 export default function AppShell({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const title = getPageTitle(location.pathname);
+  const showNewInterviewCta =
+    !HIDE_TOPBAR_NEW_CTA.has(location.pathname) &&
+    !location.pathname.startsWith('/interview/');
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 flex transition-colors duration-200">
@@ -121,13 +134,15 @@ export default function AppShell({ children }) {
 
           <div className="flex items-center gap-2.5 shrink-0">
             <ThemeToggle />
-            <Link
-              to="/interview/new"
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-indigo-500 transition-colors shadow-sm shadow-indigo-500/20"
-            >
-              <PlusCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">New Interview</span>
-            </Link>
+            {showNewInterviewCta && (
+              <Link
+                to="/interview/new"
+                className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-indigo-600 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-indigo-500 transition-colors shadow-sm shadow-indigo-500/20"
+              >
+                <PlusCircle className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">New Interview</span>
+              </Link>
+            )}
           </div>
         </header>
 

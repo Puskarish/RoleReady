@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
   CheckCircle2,
   ChevronDown,
   HelpCircle,
@@ -8,7 +7,6 @@ import {
   MailCheck,
   RefreshCw,
   Send,
-  ShieldCheck,
 } from 'lucide-react';
 import AppShell from '../components/AppShell.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
@@ -39,13 +37,6 @@ const FAQS = [
     q: 'What happens if I upload a very long resume or end an interview early?',
     a: 'Very long resumes or transcripts are gently trimmed to keep analysis fast and focused. You can also end a session anytime — attempted difficulty tiers are scored fairly while untouched tiers are clearly marked as not attempted.',
   },
-];
-
-const AGENT_LABELS = [
-  { key: 'gap_analyst', label: 'Skill Gap Analyst', desc: 'Resume & JD matching' },
-  { key: 'question_strategist', label: 'Question Strategist', desc: '10-question calibration' },
-  { key: 'socratic_coach', label: 'Guided Coach', desc: 'Live hints & pacing' },
-  { key: 'evaluator', label: 'Scorecard Evaluator', desc: 'Fair grading & study plan' },
 ];
 
 const CATEGORIES = [
@@ -146,136 +137,49 @@ export default function SupportPage() {
   return (
     <AppShell>
       <div className="space-y-8 max-w-5xl mx-auto">
-        {/* Intro */}
-        <div>
-          <h2 className="text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">
-            Help & Support Center
-          </h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Find quick answers, check live service health, or report an issue directly.
-          </p>
+        {/* Intro + compact live status pill */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">
+              Help &amp; Support Center
+            </h2>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Find quick answers or report an issue directly to the team.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={loadHealth}
+            disabled={healthLoading}
+            title="Click to refresh service status"
+            className={`inline-flex items-center gap-2 self-start sm:self-auto whitespace-nowrap shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+              healthLoading
+                ? 'border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400'
+                : !healthError && health?.status === 'ok' && health?.database?.connected
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300'
+                  : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                healthLoading
+                  ? 'bg-zinc-400 animate-pulse'
+                  : !healthError && health?.status === 'ok' && health?.database?.connected
+                    ? 'bg-emerald-500'
+                    : 'bg-amber-500'
+              }`}
+            />
+            <span>
+              {healthLoading
+                ? 'Checking status...'
+                : !healthError && health?.status === 'ok' && health?.database?.connected
+                  ? 'All systems operational'
+                  : 'Service status degraded'}
+            </span>
+            <RefreshCw className={`h-3 w-3 opacity-70 ${healthLoading ? 'animate-spin' : ''}`} />
+          </button>
         </div>
-
-        {/* System & Services Overview */}
-        <section className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800/90 dark:bg-zinc-900/50 p-5 sm:p-6 shadow-xs space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-400 flex items-center justify-center">
-                <Activity className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
-                  System &amp; Coach Overview
-                </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Live status from the RoleReady backend service.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={loadHealth}
-              disabled={healthLoading}
-              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${healthLoading ? 'animate-spin' : ''}`} />
-              Refresh Status
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {[
-              {
-                label: 'API Service',
-                ok: !healthLoading && !healthError && health?.status === 'ok',
-                text: healthLoading
-                  ? 'Checking...'
-                  : healthError
-                    ? 'Offline'
-                    : 'Operational',
-              },
-              {
-                label: 'Database',
-                ok: Boolean(health?.database?.connected),
-                text: healthLoading
-                  ? 'Checking...'
-                  : health?.database?.connected
-                    ? 'Connected'
-                    : 'Unavailable',
-              },
-              {
-                label: 'AI Coaching Engine',
-                ok: Boolean(health?.ai?.configured),
-                text: healthLoading
-                  ? 'Checking...'
-                  : health?.ai?.configured
-                    ? 'Ready'
-                    : 'Not Configured',
-              },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/60 p-3.5 flex items-center justify-between gap-2"
-              >
-                <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  {item.label}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                    healthLoading
-                      ? 'border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400'
-                      : item.ok
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300'
-                        : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-300'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      healthLoading
-                        ? 'bg-zinc-400 animate-pulse'
-                        : item.ok
-                          ? 'bg-emerald-500'
-                          : 'bg-amber-500'
-                    }`}
-                  />
-                  {item.text}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            {AGENT_LABELS.map((agent) => {
-              const active =
-                !healthError &&
-                Array.isArray(health?.agents) &&
-                health.agents.includes(agent.key);
-              return (
-                <div
-                  key={agent.key}
-                  className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 dark:border-zinc-800/80 dark:bg-zinc-950/40 p-3 space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                      {agent.label}
-                    </span>
-                    <ShieldCheck
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        active
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-zinc-400'
-                      }`}
-                    />
-                  </div>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {agent.desc}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
 
         {/* Main Grid: FAQ + Contact Form */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -320,7 +224,10 @@ export default function SupportPage() {
           </section>
 
           {/* Contact / Issue Report Form */}
-          <section className="lg:col-span-2 rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800/90 dark:bg-zinc-900/50 p-5 sm:p-6 shadow-xs space-y-4">
+          <section
+            id="report"
+            className="scroll-mt-20 lg:col-span-2 rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800/90 dark:bg-zinc-900/50 p-5 sm:p-6 shadow-xs space-y-4"
+          >
             <div className="flex items-center gap-2">
               <MailCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
               <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
@@ -408,10 +315,14 @@ export default function SupportPage() {
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     disabled={submitting}
-                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-white"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                   >
                     {CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>
+                      <option
+                        key={c.value}
+                        value={c.value}
+                        className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100"
+                      >
                         {c.label}
                       </option>
                     ))}

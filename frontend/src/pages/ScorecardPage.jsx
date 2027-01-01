@@ -505,13 +505,21 @@ export default function ScorecardPage() {
                 <Printer className="h-4 w-4" />
                 Print / Save as PDF
               </button>
-              <Link
-                to="/dashboard"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors shadow-lg shadow-indigo-500/20"
-              >
-                <LayoutDashboard className="h-4 w-4" />
-                Back to Dashboard
-              </Link>
+              <div className="w-full sm:w-auto flex flex-col sm:flex-row items-center gap-2.5">
+                <Link
+                  to="/memory"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-5 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  Topics to Review
+                </Link>
+                <Link
+                  to="/dashboard"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors shadow-lg shadow-indigo-500/20"
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  Back to Dashboard
+                </Link>
+              </div>
             </div>
           </>
         )}
