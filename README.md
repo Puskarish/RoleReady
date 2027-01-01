@@ -18,115 +18,233 @@
 
 ## Multi-Agent Architecture
 
+### High-Level Overview
+
+> Click any stage below to expand its internal architecture diagram and guardrails.
+
+```mermaid
+flowchart LR
+    UI["1. Client Layer (React + SSE)"]
+    GW["2. API Gateway & Guardrails (Express 5)"]
+    S1["3. Stage 1: Gap Analyst Agent"]
+    S2["4. Stage 2: Question Strategist (ReAct)"]
+    S3["5. Stage 3: Socratic Coach (LangGraph)"]
+    S4["6. Stage 4: Evaluator (LLM-as-a-Judge)"]
+    DB[("7. MongoDB Atlas")]
+
+    UI --> GW
+    GW --> S1
+    S1 --> S2
+    S2 --> S3
+    S3 --> S4
+    S1 --> DB
+    S2 --> DB
+    S3 --> DB
+    S4 --> DB
+    DB -.->|"Weak-Topic Memory Feedback"| S2
+```
+
+<details>
+<summary><strong>1. Client Layer — React 19, Router, SSE Reader &amp; Print UI</strong></summary>
+
 ```mermaid
 flowchart TD
-    subgraph CLIENT["Client Layer (React 19 + Vite + Tailwind)"]
-        UI_SETUP["Setup UI (/interview/new)"]
-        UI_CHAT["Live Interview Room (/interview/:id)"]
-        UI_REPORT["Scorecard UI (/interview/:id/report)"]
-        UI_DASH["Dashboard & Memory Bank (/dashboard, /memory)"]
-        SSE_CLIENT["SSE Stream Reader (fetch POST + ReadableStream)"]
-    end
+    ROUTER["BrowserRouter + ScrollToTop"]
+    LAND["Landing (/) + About / Contact / Privacy / Terms"]
+    DASH["Dashboard (/dashboard)"]
+    SETUP["New Interview Setup (/interview/new)"]
+    LIVE["Live Interview Room (/interview/:id)"]
+    MEM["Memory Bank (/memory)"]
+    REP["Scorecard (/interview/:id/report)"]
+    SUP["Help & Support (/support)"]
+    API_JS["lib/api.js (VITE_API_URL + fetch)"]
+    SSE_R["streamInterviewChat (POST ReadableStream + TextDecoder)"]
+    PRINT["@media print PDF Export"]
 
-    subgraph GATEWAY["API Gateway & Cross-Cutting Guardrails (Express 5)"]
-        RL_UP["uploadRateLimiter (20 / 15m)"]
-        RL_AI["aiActionRateLimiter (30 / 15m)"]
-        RES["llmResilience (Timeout + 503/429 Backoff + Sanitized Errors)"]
-        USER["Workspace User Resolver (defaultUser.js / Future JWT req.user.id)"]
-    end
-
-    subgraph S1["Stage 1: Ingestion & Agent 1 (Gap Analyst)"]
-        PDF["Multer RAM (5MB) + %PDF- Magic Bytes + pdf-parse v2 (Max 15 Pages)"]
-        TG1["tokenGuard (estimateTokens + 60/40 Split + Slack Recycling)"]
-        A1["gapAnalysisAgent (Gemini, temp=0, Zod, 1 Retry)"]
-        A1_OUT["Output: roleTrack, experienceLevel, corePillars, skillGap"]
-    end
-
-    subgraph S2["Stage 2: Agent 2 (Question Strategist - 2-Phase ReAct)"]
-        A2_REACT["Phase 1: ReAct Loop (bindTools, temp=0.5, Max 4 Steps)"]
-        T_WEB["webSearchTool (Tavily API, 10s Timeout + Mock Fallback)"]
-        T_MEM["createUserMemoryTool(userId) (IDOR-Safe Weak-Topic Lookup)"]
-        A2_FMT["Phase 2: Formatter (withStructuredOutput, temp=0.3, 1 Retry)"]
-        A2_OUT["10 Calibrated Questions (Q1-Q3 Easy, Q4-Q7 Med, Q8-Q10 Hard) + Rubrics"]
-    end
-
-    subgraph S3["Stage 3: Agent 3 (LangGraph StateGraph - Live Coach)"]
-        SCOPED["Filter transcript by active questionIndex (No Q1->Q2 Leak)"]
-        LG_START(("START"))
-        COACH["coachNode (temp=0.4, Turn-1 Follow-Up, 1/2/3 Cap, shouldAdvance)"]
-        R_COACH{"routeAfterCoach"}
-        LOG_MEM["logMemoryNode (Fail-Soft Upsert Weak Topic)"]
-        R_MEM{"routeAfterMemory"}
-        ADV["advanceQuestionNode (Reset followUpCount=0, Load Next Q)"]
-        LG_END(("END"))
-        SSE_OUT["SSE Emitter (status / final / error + req.close cleanup)"]
-    end
-
-    subgraph S4["Stage 4: Agent 4 (LLM-as-a-Judge Evaluator)"]
-        CACHE{"Cached finalReport?"}
-        TG2["estimateTokens + applyTranscriptGuardrail (Preserve Latest Turns)"]
-        A4["evaluatorAgent (temp=0.2, Anti Big-Brand Bias, Zod, 1 Retry)"]
-        A4_OUT["Scores + Difficulty Breakdown + 7-Day Plan + memoryUpdates"]
-    end
-
-    subgraph DB["Persistence Layer (MongoDB Atlas + Mongoose)"]
-        C_USERS[("Users")]
-        C_SESS[("InterviewSessions (questions, questionIndex transcript, finalReport)")]
-        C_MEM[("UserMemories (unique userId + topic: weak / improving / strong)")]
-        C_TKT[("SupportTickets")]
-    end
-
-    %% Stage 1 Flow
-    UI_SETUP -->|"POST /api/sessions/upload"| RL_UP --> USER --> PDF --> TG1 --> A1
-    A1 -.-> RES
-    A1 --> A1_OUT --> C_SESS
-
-    %% Stage 2 Flow
-    UI_SETUP -->|"POST /api/sessions/:id/generate-questions"| RL_AI --> A2_REACT
-    A2_REACT -->|"Parallel tool_calls (Promise.all)"| T_WEB
-    A2_REACT -->|"Parallel tool_calls (Promise.all)"| T_MEM
-    T_MEM -.->|"Read weak topics"| C_MEM
-    T_WEB -->|"ToolMessage"| A2_REACT
-    T_MEM -->|"ToolMessage"| A2_REACT
-    A2_REACT -->|"Draft plan / step cap"| A2_FMT --> A2_OUT --> C_SESS
-    A2_REACT -.-> RES
-    A2_FMT -.-> RES
-
-    %% Stage 3 Flow (LangGraph + SSE)
-    UI_CHAT -->|"POST /api/sessions/:id/chat-stream"| RL_AI --> SCOPED --> LG_START
-    LG_START --> COACH
-    COACH -.-> RES
-    COACH --> R_COACH
-    R_COACH -->|"stuck or detectedWeakTopic"| LOG_MEM
-    R_COACH -->|"shouldAdvance = true"| ADV
-    R_COACH -->|"follow_up (within 1/2/3 cap)"| LG_END
-    LOG_MEM --> C_MEM
-    LOG_MEM --> R_MEM
-    R_MEM -->|"shouldAdvance = true"| ADV
-    R_MEM -->|"follow_up (within 1/2/3 cap)"| LG_END
-    ADV --> LG_END
-    COACH -.->|"streamMode: updates"| SSE_OUT
-    LOG_MEM -.->|"streamMode: updates"| SSE_OUT
-    ADV -.->|"streamMode: updates"| SSE_OUT
-    SSE_OUT -->|"status / final / error"| SSE_CLIENT --> UI_CHAT
-    LG_END -->|"Save transcript & progress"| C_SESS
-
-    %% Stage 4 Flow (Feedback Loop -> Memory)
-    UI_CHAT -->|"POST /api/sessions/:id/end"| RL_AI --> CACHE
-    CACHE -->|"Yes (Idempotent 200)"| UI_REPORT
-    CACHE -->|"No"| TG2 --> A4
-    A4 -.-> RES
-    A4 --> A4_OUT
-    A4_OUT -->|"Save finalReport, completed"| C_SESS
-    A4_OUT -->|"Upsert weak / improving / strong"| C_MEM
-    C_SESS --> UI_REPORT
-
-    %% Closed-Loop Read Flows
-    C_SESS -->|"GET /api/sessions & /:id"| UI_DASH
-    C_MEM -->|"GET /api/memory"| UI_DASH
-    USER -.-> C_USERS
-    UI_DASH -.->|"POST /api/support"| C_TKT
+    ROUTER --> LAND
+    ROUTER --> DASH
+    ROUTER --> SETUP
+    ROUTER --> LIVE
+    ROUTER --> MEM
+    ROUTER --> REP
+    ROUTER --> SUP
+    SETUP --> API_JS
+    DASH --> API_JS
+    MEM --> API_JS
+    SUP --> API_JS
+    LIVE --> SSE_R
+    REP --> PRINT
 ```
+
+- Theme system: `light`, `dark`, and `system` default with pre-paint anti-flash script.
+- Collapsible `Coach Steps` panel keeps the chat room distraction-free by default while letting live SSE updates be inspected on demand.
+- `frontend/vercel.json` handles SPA rewrites so refreshing nested routes never returns 404.
+
+</details>
+
+<details>
+<summary><strong>2. API Gateway &amp; Cross-Cutting Guardrails — Express 5</strong></summary>
+
+```mermaid
+flowchart TD
+    REQ["Incoming HTTP Request"]
+    CORS["CORS Allow-List (CORS_ORIGIN)"]
+    JSON["JSON Body Parser (2MB Limit)"]
+    RL_UP["uploadRateLimiter (20 / 15m)"]
+    RL_AI["aiActionRateLimiter (30 / 15m)"]
+    RL_SUP["supportRateLimiter (10 / 15m)"]
+    DB_CHK["DB Fail-Fast Check (readyState === 1)"]
+    USER["Workspace User Resolver (defaultUser.js)"]
+    RES["llmResilience (Timeout + 503/429 Backoff + Safe Errors)"]
+    ERR["Global Error Handler (Stack Logs >= 500 Only)"]
+
+    REQ --> CORS --> JSON
+    JSON --> RL_UP --> DB_CHK
+    JSON --> RL_AI --> DB_CHK
+    JSON --> RL_SUP --> DB_CHK
+    DB_CHK --> USER
+    USER -.-> RES
+    DB_CHK -.-> ERR
+```
+
+- Raw Gemini URLs, model names, and stack traces stay strictly in server logs; clients receive clean user-friendly error messages.
+- `defaultUser.js` auto-attaches a single workspace user so `UserMemory` works cleanly today and swaps to `req.user.id` once JWT auth is added.
+
+</details>
+
+<details>
+<summary><strong>3. Stage 1: Ingestion &amp; Agent 1 — Gap Analyst (temp=0, Zod)</strong></summary>
+
+```mermaid
+flowchart LR
+    PDF["Resume PDF Upload"]
+    MUL["Multer memoryStorage (Max 5 MB, PDF MIME)"]
+    SIG["%PDF- Magic-Byte Signature Check"]
+    PAGES["pdf-parse v2 getInfo() (Max 15 Pages)"]
+    NORM["Whitespace Normalization + parser.destroy()"]
+    TG["tokenGuard (estimateTokens + 60/40 + Slack Recycling)"]
+    LLM["ChatGoogleGenerativeAI (temp=0, maxRetries=0)"]
+    ZOD["Zod Schema Validation (+1 Corrective Retry)"]
+    OUT["roleTrack, experienceLevel, corePillars, skillGap"]
+
+    PDF --> MUL --> SIG --> PAGES --> NORM --> TG --> LLM --> ZOD --> OUT
+```
+
+- Treats Resume &amp; JD strictly as untrusted data with delimiter markers (`=== START/END ===`) and explicit anti-hallucination rules.
+- Automatically infers `Fresher / Intern`, `0–2 yrs`, or `2+ yrs` and picks 3–4 domain-authentic pillars (DSA only for coding-heavy roles).
+
+</details>
+
+<details>
+<summary><strong>4. Stage 2: Agent 2 — Question Strategist (2-Phase ReAct Loop)</strong></summary>
+
+```mermaid
+flowchart TD
+    IN["skillGap + jdText + roleTrack + experienceLevel + corePillars"]
+    REACT["Phase 1: ReAct Loop (bindTools, temp=0.5, Max 4 Steps)"]
+    WEB["webSearchTool (Tavily API, 10s Timeout + Mock Fallback)"]
+    MEM["createUserMemoryTool(userId) (IDOR-Safe Weak Topics)"]
+    TM["ToolMessage Observations (Non-Crashing JSON)"]
+    FMT["Phase 2: withStructuredOutput (temp=0.3, +1 Retry)"]
+    REFINE["Zod .superRefine() (Strict 10 Questions & Order)"]
+    OUT["Q1-Q3 Easy, Q4-Q7 Medium, Q8-Q10 Hard + expectedRubric"]
+
+    IN --> REACT
+    REACT -->|"Parallel Promise.all"| WEB
+    REACT -->|"Parallel Promise.all"| MEM
+    WEB --> TM --> REACT
+    MEM --> TM --> REACT
+    REACT -->|"Draft plan or step cap"| FMT --> REFINE --> OUT
+```
+
+- `userId` is bound server-side inside `createUserMemoryTool(userId)` — never exposed in the LLM's Zod tool schema (0% IDOR risk via prompt injection).
+- Anti Big-Brand Bias keeps difficulty calibrated to the candidate's experience tier rather than inflating standards for big company names.
+
+</details>
+
+<details>
+<summary><strong>5. Stage 3: Agent 3 — Socratic Coach (LangGraph StateGraph + SSE)</strong></summary>
+
+```mermaid
+flowchart TD
+    IN["POST /api/sessions/:id/chat-stream"]
+    PRE["Pre-Header Validations (400 / 404 / 503)"]
+    SCOPE["Filter transcript by active questionIndex (No Q1->Q2 Leak)"]
+    START(("START"))
+    COACH["coachNode (temp=0.4, Mandatory Turn-1 Follow-Up, 1/2/3 Cap)"]
+    RC{"routeAfterCoach"}
+    LM["logMemoryNode (Fail-Soft Upsert Weak Topic)"]
+    RM{"routeAfterMemory"}
+    ADV["advanceQuestionNode (Reset followUpCount=0, Load Next Q)"]
+    STOP(("END"))
+    SSE["SSE Stream (status / final / error + req.close cleanup)"]
+
+    IN --> PRE --> SCOPE --> START --> COACH --> RC
+    RC -->|"stuck or detectedWeakTopic"| LM
+    RC -->|"shouldAdvance = true"| ADV
+    RC -->|"follow_up (within 1/2/3 cap)"| STOP
+    LM --> RM
+    RM -->|"shouldAdvance = true"| ADV
+    RM -->|"follow_up (within 1/2/3 cap)"| STOP
+    ADV --> STOP
+    COACH -.->|"streamMode: updates"| SSE
+    LM -.->|"streamMode: updates"| SSE
+    ADV -.->|"streamMode: updates"| SSE
+```
+
+- Difficulty follow-up caps: **Easy = `1`**, **Medium = `2`**, **Hard = `3`**, plus LangGraph `recursionLimit: 10` as an infra circuit breaker.
+- Explicit `shouldAdvance` boolean eliminates off-by-one premature advancing so every asked follow-up waits for the candidate's reply.
+
+</details>
+
+<details>
+<summary><strong>6. Stage 4: Agent 4 — Evaluator (LLM-as-a-Judge &amp; Scorecard)</strong></summary>
+
+```mermaid
+flowchart TD
+    IN["POST /api/sessions/:id/end"]
+    CACHE{"finalReport already cached?"}
+    FAST{"0 user answers?"}
+    STARTER["Starter 7-Day Plan (Zero LLM Cost)"]
+    TG["estimateTokens + applyTranscriptGuardrail (Keep Latest Turns)"]
+    EVAL["evaluatorAgent (temp=0.2, Anti Big-Brand Bias, Zod, +1 Retry)"]
+    SAVE["Save finalReport & Mark Session Completed"]
+    MEM["Upsert UserMemory (weak / improving / strong)"]
+    RESP["Return Cached / Fresh Scorecard JSON"]
+
+    IN --> CACHE
+    CACHE -->|"Yes"| RESP
+    CACHE -->|"No"| FAST
+    FAST -->|"Yes"| STARTER --> SAVE
+    FAST -->|"No"| TG --> EVAL --> SAVE
+    SAVE --> MEM
+    SAVE --> RESP
+```
+
+- Dynamic transcript budgeting reserves space for the 10-question rubric digest and system prompt before trimming earlier turns.
+- Untouched difficulty tiers return `score: null` (`Not Attempted`) when an interview ends early.
+
+</details>
+
+<details>
+<summary><strong>7. Persistence Layer — MongoDB Atlas Collections</strong></summary>
+
+```mermaid
+flowchart LR
+    U[("Users (Workspace / Auth-Ready)")]
+    S[("InterviewSessions (skillGap, questions, questionIndex transcript, finalReport)")]
+    M[("UserMemories (unique index: userId + topic)")]
+    T[("SupportTickets (unique ticketId: RR-YYYY-XXXXXX)")]
+
+    U -->|"1 : N"| S
+    U -->|"1 : N"| M
+    S -.->|"Weak & mastery updates"| M
+```
+
+- Dashboard queries use MongoDB `$project` aggregation so bulky `resumeText`, `jdText`, and `transcript` arrays are excluded from list payloads.
+- `UserMemories` compound unique index `{ userId: 1, topic: 1 }` keeps one living mastery record per topic instead of duplicates.
+
+</details>
 
 ### Agent Summary Matrix
 
