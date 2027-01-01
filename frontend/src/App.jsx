@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import LandingPage from './pages/LandingPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import NewInterviewPage from './pages/NewInterviewPage.jsx';
@@ -6,6 +6,7 @@ import LiveInterviewPage from './pages/LiveInterviewPage.jsx';
 import ScorecardPage from './pages/ScorecardPage.jsx';
 import MemoryBankPage from './pages/MemoryBankPage.jsx';
 import SupportPage from './pages/SupportPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
   return (
@@ -18,7 +19,7 @@ export default function App() {
         <Route path="/interview/:sessionId/report" element={<ScorecardPage />} />
         <Route path="/memory" element={<MemoryBankPage />} />
         <Route path="/support" element={<SupportPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );

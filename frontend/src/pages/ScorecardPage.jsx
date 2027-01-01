@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import RoleReadyLogo from '../components/RoleReadyLogo.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import { useToast } from '../components/ToastProvider.jsx';
 import { endInterviewSession, fetchSessionById } from '../lib/api.js';
 
 function getScoreTone(score) {
@@ -133,6 +134,7 @@ const TIER_META = [
 
 export default function ScorecardPage() {
   const { sessionId } = useParams();
+  const { showToast } = useToast();
   const [session, setSession] = useState(null);
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -169,8 +171,15 @@ export default function ScorecardPage() {
           ? { ...prev, status: 'completed', isSessionComplete: true, finalReport: res.finalReport }
           : prev
       );
+      showToast({
+        type: 'success',
+        title: 'Scorecard ready',
+        description: 'Your personalized 7-day study plan has been generated.',
+      });
     } catch (err) {
-      setError(err.message || 'Unable to generate your scorecard.');
+      const msg = err.message || 'Unable to generate your scorecard.';
+      setError(msg);
+      showToast({ type: 'error', title: 'Could not generate scorecard', description: msg });
     } finally {
       setGenerating(false);
     }
