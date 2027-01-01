@@ -3,6 +3,7 @@ import InterviewSession from '../models/InterviewSession.js';
 import UserMemory from '../models/UserMemory.js';
 import { extractTextFromPdf } from '../utils/pdfExtractor.js';
 import { applyContextGuardrail } from '../utils/tokenGuard.js';
+import { getOrCreateDefaultUserId } from '../utils/defaultUser.js';
 import {
   analyzeSkillGap,
   normalizeExperienceLevel,
@@ -88,8 +89,10 @@ export async function uploadSession(req, res) {
     ? skillGap.recommendedPillars
     : [];
 
+  const resolvedUserId = userId || (await getOrCreateDefaultUserId());
+
   const session = await InterviewSession.create({
-    userId,
+    userId: resolvedUserId,
     companyRole,
     roleTrack: resolvedRoleTrack,
     experienceLevel: resolvedExperienceLevel,
@@ -256,6 +259,19 @@ export async function chatInterviewSession(req, res) {
   );
   const activeQuestion = session.questions[activeIndex];
 
+  // Auto-attach default workspace user when no auth user is linked yet (so Memory Bank populates)
+  if (!session.userId) {
+    session.userId = await getOrCreateDefaultUserId();
+  }
+
+  // Scope chat history strictly to the current question so Q1 answers never leak into Q2 grading
+  const currentQuestionHistory = (session.transcript || [])
+    .filter((entry) => entry.questionIndex === activeIndex)
+    .map((entry) => ({
+      role: entry.role,
+      content: entry.content,
+    }));
+
   const graphResult = await interviewGraph.invoke(
     {
       sessionId: session._id.toString(),
@@ -264,10 +280,7 @@ export async function chatInterviewSession(req, res) {
       currentQuestionIndex: activeIndex,
       currentQuestion: activeQuestion?.questionText || activeQuestion?.question || '',
       rubric: activeQuestion?.expectedRubric || null,
-      chatHistory: (session.transcript || []).map((entry) => ({
-        role: entry.role,
-        content: entry.content,
-      })),
+      chatHistory: currentQuestionHistory,
       userAnswer,
       followUpCount: session.followUpCount || 0,
     },
@@ -275,8 +288,16 @@ export async function chatInterviewSession(req, res) {
   );
 
   session.transcript.push(
-    { role: 'user', content: userAnswer || '(skipped answer)' },
-    { role: 'assistant', content: graphResult.reply }
+    {
+      role: 'user',
+      content: userAnswer || '(skipped answer)',
+      questionIndex: activeIndex,
+    },
+    {
+      role: 'assistant',
+      content: graphResult.reply,
+      questionIndex: activeIndex,
+    }
   );
   session.currentQuestionIndex = graphResult.currentQuestionIndex;
   session.followUpCount = graphResult.followUpCount;
@@ -514,6 +535,19 @@ export async function chatInterviewSessionStream(req, res) {
   );
   const activeQuestion = session.questions[activeIndex];
 
+  // Auto-attach default workspace user when no auth user is linked yet (so Memory Bank populates)
+  if (!session.userId) {
+    session.userId = await getOrCreateDefaultUserId();
+  }
+
+  // Scope chat history strictly to the current question so Q1 answers never leak into Q2 grading
+  const currentQuestionHistory = (session.transcript || [])
+    .filter((entry) => entry.questionIndex === activeIndex)
+    .map((entry) => ({
+      role: entry.role,
+      content: entry.content,
+    }));
+
   // Configure Server-Sent Events (SSE) stream
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -533,10 +567,7 @@ export async function chatInterviewSessionStream(req, res) {
     currentQuestionIndex: activeIndex,
     currentQuestion: activeQuestion?.questionText || activeQuestion?.question || '',
     rubric: activeQuestion?.expectedRubric || null,
-    chatHistory: (session.transcript || []).map((entry) => ({
-      role: entry.role,
-      content: entry.content,
-    })),
+    chatHistory: currentQuestionHistory,
     userAnswer,
     followUpCount: session.followUpCount || 0,
   };
@@ -595,8 +626,16 @@ export async function chatInterviewSessionStream(req, res) {
 
     // Persist turn even if browser disconnects right after generation finishes
     session.transcript.push(
-      { role: 'user', content: userAnswer || '(skipped answer)' },
-      { role: 'assistant', content: mergedState.reply }
+      {
+        role: 'user',
+        content: userAnswer || '(skipped answer)',
+        questionIndex: activeIndex,
+      },
+      {
+        role: 'assistant',
+        content: mergedState.reply,
+        questionIndex: activeIndex,
+      }
     );
     session.currentQuestionIndex = mergedState.currentQuestionIndex;
     session.followUpCount = mergedState.followUpCount;
@@ -693,6 +732,10 @@ export async function endInterviewSession(req, res) {
     tokenStats,
     evaluatedAt: new Date().toISOString(),
   };
+
+  if (!session.userId) {
+    session.userId = await getOrCreateDefaultUserId();
+  }
 
   session.finalReport = finalReport;
   session.isSessionComplete = true;

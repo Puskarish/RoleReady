@@ -11,6 +11,10 @@ const transcriptMessageSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    questionIndex: {
+      type: Number,
+      default: null,
+    },
     createdAt: {
       type: Date,
       default: Date.now,
